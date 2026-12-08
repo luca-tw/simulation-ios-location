@@ -7,6 +7,7 @@ import threading
 logger = logging.getLogger(__name__)
 
 _SETTINGS_LOCK = threading.Lock()
+_MERGE_LOCK = threading.Lock()
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SETTINGS_FILE = _PROJECT_ROOT / "web_map_state.json"
 
@@ -20,8 +21,12 @@ def default_settings() -> dict:
             "zoom": 12,
         },
         "last_position": None,
+        "origin_position": None,
         "move_mode": "instant",
         "follow_mode": True,
+        "road_routing": True,
+        "custom_speed_kmh": 10.0,
+        "speed_vary": False,
         "favorites": [],
         "saved_routes": [],
         "devices": {},
@@ -62,9 +67,34 @@ def sanitize_settings(raw: dict) -> dict:
         except (TypeError, ValueError):
             pass
 
+    origin_position = raw.get("origin_position")
+    if isinstance(origin_position, dict):
+        try:
+            lat = float(origin_position.get("lat"))
+            lng = float(origin_position.get("lng"))
+            if -90 <= lat <= 90 and -180 <= lng <= 180:
+                settings["origin_position"] = {"lat": lat, "lng": lng}
+        except (TypeError, ValueError):
+            pass
+
+    road_routing = raw.get("road_routing")
+    if isinstance(road_routing, bool):
+        settings["road_routing"] = road_routing
+
     move_mode = raw.get("move_mode")
-    if isinstance(move_mode, str) and move_mode in {"instant", "walk", "bike", "scooter", "car", "hsr"}:
+    if isinstance(move_mode, str) and move_mode in {"instant", "walk", "bike", "scooter", "car", "hsr", "custom"}:
         settings["move_mode"] = move_mode
+
+    try:
+        custom_speed = float(raw.get("custom_speed_kmh"))
+        if 1 <= custom_speed <= 300:
+            settings["custom_speed_kmh"] = custom_speed
+    except (TypeError, ValueError):
+        pass
+
+    speed_vary = raw.get("speed_vary")
+    if isinstance(speed_vary, bool):
+        settings["speed_vary"] = speed_vary
 
     follow_mode = raw.get("follow_mode")
     if isinstance(follow_mode, bool):
@@ -159,6 +189,12 @@ def save_settings(settings: dict) -> dict:
 
 
 def merge_settings(update: dict) -> dict:
+    # 讀取→修改→寫入要整段鎖住，否則同時送來的兩筆更新會互相蓋掉
+    with _MERGE_LOCK:
+        return _merge_settings_locked(update)
+
+
+def _merge_settings_locked(update: dict) -> dict:
     current = load_settings()
     if not isinstance(update, dict):
         return current
@@ -167,6 +203,14 @@ def merge_settings(update: dict) -> dict:
         current["map"] = update["map"]
     if "last_position" in update:
         current["last_position"] = update["last_position"]
+    if "origin_position" in update:
+        current["origin_position"] = update["origin_position"]
+    if "road_routing" in update:
+        current["road_routing"] = update["road_routing"]
+    if "custom_speed_kmh" in update:
+        current["custom_speed_kmh"] = update["custom_speed_kmh"]
+    if "speed_vary" in update:
+        current["speed_vary"] = update["speed_vary"]
     if "move_mode" in update:
         current["move_mode"] = update["move_mode"]
     if "follow_mode" in update:

@@ -46,6 +46,10 @@ def _stop_background_loop(timeout: float = 1.0) -> None:
         _bg_thread.join(timeout=timeout)
 
 
+class NotConnectedError(RuntimeError):
+    """尚未與手機建立定位會話。"""
+
+
 class RobustRemoteServiceDiscoveryService(RemoteServiceDiscoveryService):
     def start_lockdown_service_without_checkin(self, name: str) -> ServiceConnection:
         timeout = 1 if name.startswith("com.apple.mobile.lockdown.remote.") else 3
@@ -125,7 +129,10 @@ class PersistentLocationSession:
 
         devices = await list_devices()
         if not devices:
-            raise RuntimeError("未找到 iOS 裝置。請確認已連接並信任電腦。")
+            raise RuntimeError(
+                "找不到手機。請先解鎖手機並確認已信任這台電腦；"
+                "若是用 Wi-Fi 連線，用傳輸線接上電腦幾秒再拔掉通常就能重新找到。"
+            )
 
         if udid is None:
             settings = load_settings()
@@ -212,7 +219,7 @@ class PersistentLocationSession:
 
     async def apply_when_connected(self, action: str, lat: float = None, lng: float = None) -> None:
         if not self.connected or self.sim is None:
-            raise RuntimeError("尚未連線到手機，請先按「連線手機」。")
+            raise NotConnectedError("尚未連線到手機，請先按「連線手機」。")
         if action == "set":
             await self.sim.set(lat, lng)
             return
@@ -326,23 +333,35 @@ def get_session_status() -> dict:
     return _session.status()
 
 
+def require_connected() -> None:
+    if not _session.connected or _session.sim is None:
+        raise NotConnectedError("尚未連線到手機，請先按「連線手機」。")
+
+
 def list_available_devices() -> list:
     raw = _run_async(list_devices())
     settings = load_settings()
     names = settings.get("devices", {}) or {}
     active_udid = settings.get("active_udid")
     current_udid = _session.udid
-    result = []
+    # 同一台手機同時走 USB 與 Wi-Fi 時 usbmux 會各列一筆，這裡合併成一筆並以 USB 為準
+    by_udid = {}
     for d in raw:
         udid = d.serial
+        is_usb = getattr(d, "connection_type", "USB") == "USB"
+        if udid in by_udid:
+            if is_usb:
+                by_udid[udid]["connection"] = "usb"
+            continue
         info = names.get(udid) or {}
-        result.append({
+        by_udid[udid] = {
             "udid": udid,
             "name": info.get("name") or "",
+            "connection": "usb" if is_usb else "wifi",
             "is_active": udid == active_udid,
             "is_connected": udid == current_udid and _session.connected,
-        })
-    return result
+        }
+    return list(by_udid.values())
 
 
 def set_active_device(udid: str) -> dict:

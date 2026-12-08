@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import math
+import random
 import time
 
 from app.services import location
@@ -19,8 +20,53 @@ TICK_SECONDS = 0.2
 _EARTH_R_M = 6_371_000.0
 
 
-def _speed_mps(mode: str) -> float:
-    return SPEED_KMH.get(mode, 0.0) * 1000.0 / 3600.0
+CUSTOM_SPEED_MIN_KMH = 1.0
+CUSTOM_SPEED_MAX_KMH = 300.0
+
+# 變速：實際速度在設定值的 VARY_MIN_FACTOR ~ 100% 之間緩慢浮動，永遠不超過設定值
+VARY_MIN_FACTOR = 0.7
+VARY_AVG_FACTOR = (VARY_MIN_FACTOR + 1.0) / 2
+
+
+def resolve_speed_kmh(move_type: str, speed_kmh=None) -> float:
+    """回傳這次移動的速度上限 (km/h)。instant 回傳 0。"""
+    if move_type == "instant":
+        return 0.0
+    if move_type == "custom":
+        try:
+            value = float(speed_kmh)
+        except (TypeError, ValueError):
+            raise ValueError("自訂速度格式錯誤")
+        if not (CUSTOM_SPEED_MIN_KMH <= value <= CUSTOM_SPEED_MAX_KMH):
+            raise ValueError(
+                f"自訂速度需介於 {CUSTOM_SPEED_MIN_KMH:g} ~ {CUSTOM_SPEED_MAX_KMH:g} km/h"
+            )
+        return value
+    if move_type in SPEED_KMH:
+        return SPEED_KMH[move_type]
+    raise ValueError(f"不支援的移動模式: {move_type}")
+
+
+class _SpeedVariator:
+    """產生 VARY_MIN_FACTOR ~ 1.0 之間平滑變化的速度倍率（像真人忽快忽慢）。"""
+
+    def __init__(self, enabled: bool) -> None:
+        self.enabled = enabled
+        self.factor = random.uniform(VARY_MIN_FACTOR, 1.0) if enabled else 1.0
+        self.goal = self.factor
+        self.hold = 0.0
+
+    def next(self, dt: float) -> float:
+        if not self.enabled:
+            return 1.0
+        self.hold -= dt
+        if self.hold <= 0:
+            self.goal = random.uniform(VARY_MIN_FACTOR, 1.0)
+            self.hold = random.uniform(3.0, 9.0)
+        # 逐步往目標靠近，避免速度瞬間跳動
+        self.factor += (self.goal - self.factor) * min(1.0, dt * 0.7)
+        self.factor = max(VARY_MIN_FACTOR, min(1.0, self.factor))
+        return self.factor
 
 
 def _haversine_m(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
@@ -67,6 +113,8 @@ class _MovementState:
     def __init__(self) -> None:
         self.mode: str = "idle"  # idle | moving | playing_route
         self.move_type: str = "instant"
+        self.speed_kmh: float = 0.0
+        self.vary: bool = False
         self.current_lat: float = None
         self.current_lng: float = None
         self.target_lat: float = None
@@ -74,6 +122,7 @@ class _MovementState:
         self.route_points: list = []
         self.route_index: int = 0
         self.last_error: str = None
+        self.error_seq: int = 0
         self.task: asyncio.Task = None
         self._lock: asyncio.Lock = None
 
@@ -82,15 +131,30 @@ class _MovementState:
             self._lock = asyncio.Lock()
         return self._lock
 
-    def snapshot(self) -> dict:
+    def set_error(self, message: str) -> None:
+        self.last_error = message
+        self.error_seq += 1
+
+    def snapshot(self, include_route: bool = False) -> dict:
+        data = self._snapshot()
+        if include_route:
+            data["route_points"] = list(self.route_points) if self.mode == "playing_route" else []
+        return data
+
+    def _snapshot(self) -> dict:
         return {
             "mode": self.mode,
             "move_type": self.move_type,
+            "speed_kmh": self.speed_kmh,
+            "vary": self.vary,
+            # 變速時的平均速度，給前端估算剩餘時間用
+            "avg_speed_kmh": self.speed_kmh * (VARY_AVG_FACTOR if self.vary else 1.0),
             "current": None if self.current_lat is None else {"lat": self.current_lat, "lng": self.current_lng},
             "target": None if self.target_lat is None else {"lat": self.target_lat, "lng": self.target_lng},
             "route_length": len(self.route_points),
             "route_index": self.route_index,
             "last_error": self.last_error,
+            "error_seq": self.error_seq,
         }
 
 
@@ -113,8 +177,9 @@ async def _cancel_current_task() -> None:
         pass
 
 
-async def _run_move_to(target_lat: float, target_lng: float, move_type: str) -> None:
-    speed = _speed_mps(move_type)
+async def _run_move_to(target_lat: float, target_lng: float) -> None:
+    speed = _state.speed_kmh / 3.6
+    variator = _SpeedVariator(_state.vary)
     last = time.monotonic()
     try:
         while True:
@@ -126,7 +191,7 @@ async def _run_move_to(target_lat: float, target_lng: float, move_type: str) -> 
             if _state.current_lat is None:
                 _state.current_lat, _state.current_lng = target_lat, target_lng
 
-            step = speed * dt
+            step = speed * variator.next(dt) * dt
             new_lat, new_lng, arrived = _step_toward(
                 _state.current_lat, _state.current_lng, target_lat, target_lng, step
             )
@@ -143,24 +208,28 @@ async def _run_move_to(target_lat: float, target_lng: float, move_type: str) -> 
         raise
     except Exception as e:
         logger.error(f"移動 task 失敗: {e}")
-        _state.last_error = str(e)
+        _state.set_error(str(e))
         _state.mode = "idle"
+        _state.target_lat = None
+        _state.target_lng = None
 
 
-async def _run_play_route(points: list, move_type: str, entry_point: dict = None) -> None:
-    speed = _speed_mps(move_type)
+async def _run_play_route(points: list, entry_point: dict = None) -> None:
+    speed = _state.speed_kmh / 3.6
+    variator = _SpeedVariator(_state.vary)
     last = time.monotonic()
 
     if _state.current_lat is None and points:
-        _state.current_lat, _state.current_lng = points[0]["lat"], points[0]["lng"]
+        # 先送到手機成功後才更新目前位置，避免失敗時畫面顯示手機沒去過的地方
         try:
             async with _state.lock():
-                await _apply_to_device(_state.current_lat, _state.current_lng)
+                await _apply_to_device(points[0]["lat"], points[0]["lng"])
         except Exception as e:
             logger.error(f"路徑起始設定失敗: {e}")
-            _state.last_error = str(e)
+            _state.set_error(str(e))
             _state.mode = "idle"
             return
+        _state.current_lat, _state.current_lng = points[0]["lat"], points[0]["lng"]
 
     try:
         while _state.route_index < len(points):
@@ -180,7 +249,7 @@ async def _run_play_route(points: list, move_type: str, entry_point: dict = None
                 dt = now - last
                 last = now
 
-                step = speed * dt
+                step = speed * variator.next(dt) * dt
                 new_lat, new_lng, arrived = _step_toward(
                     _state.current_lat, _state.current_lng, target_lat, target_lng, step
                 )
@@ -200,14 +269,18 @@ async def _run_play_route(points: list, move_type: str, entry_point: dict = None
         raise
     except Exception as e:
         logger.error(f"路徑播放 task 失敗: {e}")
-        _state.last_error = str(e)
+        _state.set_error(str(e))
         _state.mode = "idle"
+        _state.target_lat = None
+        _state.target_lng = None
 
 
-async def _start_move_coro(lat: float, lng: float, move_type: str) -> None:
+async def _start_move_coro(lat: float, lng: float, move_type: str, speed_kmh: float, vary: bool) -> None:
     await _cancel_current_task()
     _state.last_error = None
     _state.move_type = move_type
+    _state.speed_kmh = speed_kmh
+    _state.vary = vary and move_type != "instant"
 
     if move_type == "instant" or _state.current_lat is None:
         async with _state.lock():
@@ -221,13 +294,15 @@ async def _start_move_coro(lat: float, lng: float, move_type: str) -> None:
 
     _state.mode = "moving"
     _state.target_lat, _state.target_lng = lat, lng
-    _state.task = asyncio.create_task(_run_move_to(lat, lng, move_type))
+    _state.task = asyncio.create_task(_run_move_to(lat, lng))
 
 
-async def _start_route_coro(points: list, move_type: str, start_from: str = "start") -> None:
+async def _start_route_coro(points: list, move_type: str, start_from: str, speed_kmh: float, vary: bool) -> None:
     await _cancel_current_task()
     _state.last_error = None
     _state.move_type = move_type
+    _state.speed_kmh = speed_kmh
+    _state.vary = vary and move_type != "instant"
     _state.route_points = points
     _state.route_index = 0
     _state.mode = "playing_route"
@@ -249,7 +324,7 @@ async def _start_route_coro(points: list, move_type: str, start_from: str = "sta
         _state.mode = "idle"
         return
 
-    _state.task = asyncio.create_task(_run_play_route(points, move_type, entry_point))
+    _state.task = asyncio.create_task(_run_play_route(points, entry_point))
 
 
 async def _stop_coro() -> None:
@@ -267,7 +342,6 @@ async def _set_instant_coro(lat: float, lng: float) -> None:
             await _apply_to_device(lat, lng)
     except Exception as e:
         logger.error(f"instant jump 失敗: {e}")
-        _state.last_error = str(e)
         raise
     _state.current_lat, _state.current_lng = lat, lng
     _state.mode = "idle"
@@ -277,16 +351,15 @@ async def _set_instant_coro(lat: float, lng: float) -> None:
     logger.info("instant jump 完成")
 
 
-def start_move(lat: float, lng: float, move_type: str) -> dict:
-    if move_type not in ("instant",) and move_type not in SPEED_KMH:
-        raise ValueError(f"不支援的移動模式: {move_type}")
-    location._run_async(_start_move_coro(lat, lng, move_type))
+def start_move(lat: float, lng: float, move_type: str, speed_kmh=None, vary: bool = False) -> dict:
+    speed = resolve_speed_kmh(move_type, speed_kmh)
+    location.require_connected()
+    location._run_async(_start_move_coro(lat, lng, move_type, speed, bool(vary)))
     return _state.snapshot()
 
 
-def start_route(points: list, move_type: str, start_from: str = "start") -> dict:
-    if move_type not in ("instant",) and move_type not in SPEED_KMH:
-        raise ValueError(f"不支援的移動模式: {move_type}")
+def start_route(points: list, move_type: str, start_from: str = "start", speed_kmh=None, vary: bool = False) -> dict:
+    speed = resolve_speed_kmh(move_type, speed_kmh)
     if start_from not in ("start", "nearest"):
         raise ValueError(f"不支援的起點模式: {start_from}")
     cleaned = []
@@ -297,7 +370,8 @@ def start_route(points: list, move_type: str, start_from: str = "start") -> dict
             continue
     if len(cleaned) < 2:
         raise ValueError("路徑至少需要 2 個點")
-    location._run_async(_start_route_coro(cleaned, move_type, start_from))
+    location.require_connected()
+    location._run_async(_start_route_coro(cleaned, move_type, start_from, speed, bool(vary)))
     return _state.snapshot()
 
 
@@ -307,9 +381,10 @@ def stop() -> dict:
 
 
 def set_instant(lat: float, lng: float) -> dict:
+    location.require_connected()
     location._run_async(_set_instant_coro(lat, lng))
     return _state.snapshot()
 
 
-def status() -> dict:
-    return _state.snapshot()
+def status(include_route: bool = False) -> dict:
+    return _state.snapshot(include_route)

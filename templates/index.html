@@ -74,7 +74,7 @@
         .spacer { flex: 1; }
 
         /* Input */
-        .input-wrap { position: relative; }
+        .input-wrap { position: relative; flex: 0 1 340px; min-width: 150px; }
         input.coord-input, select.mode-select {
             border: 1px solid var(--line-input);
             border-radius: var(--r-8);
@@ -86,7 +86,19 @@
             color: var(--ink);
             outline: none;
         }
-        input.coord-input { width: 340px; }
+        input.coord-input { width: 100%; box-sizing: border-box; }
+        .mode-wrap { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+        .speed-input {
+            display: inline-flex; align-items: center; gap: 4px; padding: 0 8px;
+            border: 1px solid var(--line-input); border-radius: var(--r-8); background: #fff;
+            font-size: 12px; color: var(--muted); white-space: nowrap;
+        }
+        .speed-input[hidden] { display: none; }
+        .speed-input input {
+            width: 44px; border: 0; outline: none; padding: 8px 0; background: transparent; text-align: right;
+            font-size: 13px; font-family: var(--font-sans); font-variant-numeric: tabular-nums; color: var(--ink);
+        }
+        .speed-input:focus-within { box-shadow: var(--focus-ring); border-color: var(--brand-600); }
         input.coord-input:focus, select.mode-select:focus { box-shadow: var(--focus-ring); border-color: var(--brand-600); }
 
         /* Candidates dropdown */
@@ -118,6 +130,20 @@
         .btn.danger { background: var(--off); }
         .btn.danger:hover:not(:disabled) { background: #dc2626; }
         .btn.sm { padding: 6px 10px; font-size: 12px; }
+        /* 放在各種顏色之後，停用狀態才不會被 .danger / .secondary 蓋掉 */
+        .btn:disabled, .btn.secondary:disabled, .btn.danger:disabled { background: var(--muted-2); color: #fff; cursor: not-allowed; }
+        .btn.ghost:disabled { background: #f1f5f9; color: var(--muted-2); cursor: not-allowed; }
+
+        /* Session (connect) button */
+        .btn.session.connected { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+        .btn.session.connected:hover:not(:disabled) { background: #f1f5f9; }
+        .btn.session { flex-shrink: 0; }
+        .btn.session .sub { color: var(--muted); font-weight: 500; padding-left: 8px; border-left: 1px solid var(--line); }
+        .spinner { width: 12px; height: 12px; border-radius: 999px; border: 2px solid rgba(255,255,255,.45); border-top-color: #fff; animation: spin 700ms linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }
+
+        .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 
         /* Pills */
         .pill {
@@ -135,8 +161,14 @@
         .dot.ok { background: var(--ok); }
         .dot.off { background: var(--off); }
         .pill .inner-select { border: 0; background: transparent; font-size: 12px; padding: 4px 2px; color: var(--ink-2); max-width: 180px; outline: none; }
-        .pill .icon-btn { border: 0; background: #e2e8f0; color: var(--ink); border-radius: 999px; width: 22px; height: 22px; cursor: pointer; font-size: 12px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
-        .pill .icon-btn:hover { background: #cbd5e1; }
+        .icon-btn { flex: 0 0 auto; border: 0; background: #e2e8f0; color: var(--ink); border-radius: 999px; width: 22px; height: 22px; cursor: pointer; font-size: 12px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+        .icon-btn:hover { background: #cbd5e1; }
+        .icon-btn[hidden] { display: none; }
+        .via { font-size: 10px; font-weight: 700; line-height: 1; padding: 3px 5px; border-radius: var(--r-4); background: var(--brand-100); color: var(--brand-600); white-space: nowrap; }
+        .via.wifi { background: #fef3c7; color: var(--warn); }
+        .via[hidden] { display: none; }
+        .icon-btn.help { background: var(--warn-border); color: #fff; font-weight: 700; }
+        .icon-btn.help:hover { background: var(--accent-500); }
 
         /* Map */
         #map { flex: 1; position: relative; }
@@ -149,29 +181,27 @@
             display: flex; flex-direction: column; gap: 4px;
             background: #fff; border: 1px solid var(--line); border-radius: 10px;
             padding: 4px; box-shadow: var(--shadow-pop);
+            max-height: calc(100% - 24px); overflow-y: auto; scrollbar-width: none;
         }
         .easybar button {
-            width: 36px; height: 36px; border: 0; background: #fff; color: var(--ink);
-            border-radius: 6px; font-size: 16px; cursor: pointer;
-            display: flex; align-items: center; justify-content: center;
+            width: 46px; height: 44px; border: 0; background: #fff; color: var(--ink);
+            border-radius: 6px; cursor: pointer; font-family: var(--font-sans);
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
             transition: background var(--dur-fast) var(--ease-out);
-            padding: 0;
+            padding: 0; flex-shrink: 0;
         }
+        .easybar button .lbl { font-size: 10px; line-height: 1; white-space: nowrap; }
         .easybar button:hover:not(.active) { background: #f1f5f9; }
         .easybar button.active { background: var(--accent-600); color: #fff; }
 
         /* Popover */
         .popover {
-            position: absolute; left: 68px; top: 50%; transform: translateY(-50%);
-            z-index: 600; width: 280px;
+            position: absolute; left: 78px; top: 50%; transform: translateY(-50%);
+            z-index: 600; width: 310px; box-sizing: border-box;
+            max-height: calc(100% - 24px); overflow-y: auto;
             background: #fff; border: 1px solid var(--line); border-radius: var(--r-12);
             box-shadow: var(--shadow-pop); padding: 12px;
             animation: popIn 200ms var(--ease-out);
-        }
-        .popover::before {
-            content: ''; position: absolute; left: -7px; top: 18px; width: 12px; height: 12px;
-            background: #fff; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line);
-            transform: rotate(45deg);
         }
         @keyframes popIn { from { opacity: 0; transform: translateY(-50%) translateX(-4px); } to { opacity: 1; transform: translateY(-50%) translateX(0); } }
         .popover .pop-head { font-size: 13px; font-weight: 700; color: var(--ink); margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
@@ -191,13 +221,53 @@
         .popover .coords-hint { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
         .popover .check { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink); margin-bottom: 6px; cursor: pointer; }
         .popover .count { font-size: 11px; color: var(--muted); align-self: center; text-align: right; }
+        .popover details > summary { font-size: 12px; font-weight: 600; color: var(--ink); cursor: pointer; padding: 2px 0; }
+        .popover details[open] > summary { margin-bottom: 8px; }
+
+        /* Item list (favorites / saved routes) */
+        .list { max-height: min(300px, 40vh); overflow-y: auto; margin: 0 -4px 8px; overscroll-behavior: contain; }
+        .list .empty { font-size: 12px; color: var(--muted); padding: 10px 4px; }
+        .row { display: flex; align-items: center; gap: 6px; padding: 6px 4px; border-radius: var(--r-8); }
+        .row:hover { background: #f1f5f9; }
+        .row-text { flex: 1; min-width: 0; }
+        .row-name { font-size: 13px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .row-meta { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+        .row .icon-btn { width: 26px; height: 26px; }
+        .row .icon-btn.del:hover { background: #fee2e2; color: var(--error-text); }
+
+        /* Draw-mode bar (top centre of the map) */
+        .draw-bar {
+            position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 500;
+            display: flex; align-items: center; gap: 8px; white-space: nowrap;
+            background: #fff; border: 1px solid var(--warn-border); border-radius: var(--r-12);
+            box-shadow: var(--shadow-pop); padding: 6px 8px 6px 12px; font-size: 12px; font-weight: 600; color: var(--warn);
+        }
+        .draw-bar[hidden], .pill[hidden] { display: none; }
+
+        /* Map click popup */
+        .click-pop .cp-coord { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+        .click-pop .cp-actions { display: flex; gap: 6px; }
+        .leaflet-popup-content { margin: 12px; }
+
+        /* Dialog */
+        dialog.app-dialog {
+            border: 1px solid var(--line); border-radius: var(--r-16); padding: 18px; width: min(360px, calc(100vw - 32px));
+            box-sizing: border-box; box-shadow: var(--shadow-toast); color: var(--ink); font-family: var(--font-sans);
+        }
+        dialog.app-dialog:modal { overscroll-behavior: contain; }
+        dialog.app-dialog::backdrop { background: rgba(16,33,54,.35); overflow: hidden; overscroll-behavior: contain; }
+        dialog.app-dialog h1 { font-size: 15px; margin: 0 0 8px; }
+        dialog.app-dialog p { font-size: 13px; color: var(--muted); margin: 0 0 12px; overflow-wrap: anywhere; }
+        dialog.app-dialog input.coord-input { width: 100%; box-sizing: border-box; margin-bottom: 14px; font-size: 16px; }
+        /* 確定在 DOM 中排第一（Enter 的預設送出鈕），視覺上用 row-reverse 排到右邊 */
+        dialog.app-dialog .dlg-actions { display: flex; flex-direction: row-reverse; gap: 8px; }
 
         /* Map overlay (bottom-left pills stack) */
-        .map-overlay { position: absolute; left: 14px; bottom: 14px; z-index: 500; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+        .map-overlay { position: absolute; left: 78px; bottom: 14px; z-index: 500; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 
         /* Toast stack (bottom-right) */
         .toasts {
-            position: absolute; right: 14px; bottom: 14px; z-index: 700;
+            position: absolute; right: 14px; bottom: 30px; z-index: 700;
             display: flex; flex-direction: column; gap: 8px; align-items: flex-end;
             pointer-events: none; max-width: 420px;
         }
@@ -234,9 +304,10 @@
         .pill svg { display: inline-block; }
 
         /* ---------- Tablet / narrow desktop ---------- */
+        /* 窄桌面：輸入框縮短而不是換行，連線按鈕的文字變化才不會讓整個版面跳動 */
         @media (max-width: 1240px) {
-            .top { flex-wrap: wrap; row-gap: 8px; }
             .pill { white-space: nowrap; }
+            .pill .inner-select { max-width: 120px; }
         }
 
         /* ---------- Mobile ---------- */
@@ -252,10 +323,14 @@
             .top-status { display: flex; gap: 6px; width: 100%; min-width: 0; }
             .top-status .pill:first-child { flex: 1; min-width: 0; }
             .pill .inner-select { flex: 1; min-width: 0; max-width: none; font-size: 14px; }
-            .top-main { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; width: 100%; }
+            .top-main { display: grid; grid-template-columns: 1fr auto; gap: 6px; width: 100%; }
             .top-main .input-wrap { grid-column: 1 / -1; }
             /* 16px 避免 iOS Safari 聚焦時自動放大 */
             input.coord-input, select.mode-select { width: 100%; box-sizing: border-box; font-size: 16px; min-height: 40px; }
+            .mode-wrap { min-width: 0; }
+            .mode-wrap select.mode-select { flex: 1; min-width: 0; }
+            .speed-input { min-height: 40px; box-sizing: border-box; }
+            .speed-input input { font-size: 16px; width: 52px; }
             .btn { min-height: 40px; padding: 8px 14px; font-size: 14px; justify-content: center; }
             .btn.sm { min-height: 36px; font-size: 13px; }
             .candidates { width: 100%; max-height: 50vh; overflow-y: auto; }
@@ -268,27 +343,29 @@
                 overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
             }
             .easybar::-webkit-scrollbar { display: none; }
-            .easybar button { flex: 1 0 36px; height: 40px; }
+            .easybar button { flex: 1 0 32px; width: auto; height: 46px; }
+            .draw-bar { top: 8px; }
 
             .map-overlay {
                 left: 10px; right: 10px;
-                bottom: calc(80px + env(safe-area-inset-bottom));
+                bottom: calc(88px + env(safe-area-inset-bottom));
                 gap: 4px;
             }
             .map-overlay .pill { font-size: 11px; padding: 4px 8px; max-width: 100%; box-sizing: border-box; }
 
             .popover {
                 left: 10px; right: 10px; top: auto; width: auto; transform: none;
-                bottom: calc(80px + env(safe-area-inset-bottom));
-                max-height: calc(100% - 100px); overflow-y: auto; box-sizing: border-box;
+                bottom: calc(88px + env(safe-area-inset-bottom));
+                max-height: calc(100% - 108px);
                 animation: sheetIn 200ms var(--ease-out);
             }
-            .popover::before { display: none; }
             .popover select { font-size: 16px; padding: 8px; }
             .popover .pop-close { font-size: 22px; padding: 0 4px; }
 
             .leaflet-control-zoom { display: none; }
-            .toasts { top: 10px; left: 10px; right: 10px; bottom: auto; max-width: none; align-items: stretch; }
+            .toasts { top: 10px; left: 10px; right: 10px; bottom: auto; max-width: none; align-items: stretch; gap: 6px; }
+            .toast { padding: 8px 12px; }
+            .row .icon-btn { width: 32px; height: 32px; }
             .toast { min-width: 0; max-width: none; }
         }
         @keyframes sheetIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
@@ -300,39 +377,50 @@
             <div class="title">iOS 即時定位</div>
             <div class="top-main">
             <div class="input-wrap">
-                <input id="coordTextInput" class="coord-input" type="text" placeholder="貼上經緯度 例如: 25.033964,121.564468，或輸入地址" autocomplete="off" />
+                <input id="coordTextInput" class="coord-input" type="text" placeholder="輸入地址，或貼上經緯度（例如 25.033964,121.564468）" aria-label="地址或經緯度" autocomplete="off" enterkeyhint="go" />
                 <div id="candidates" class="candidates" style="display:none"></div>
             </div>
-            <select id="moveMode" class="mode-select">
+            <div class="mode-wrap">
+            <select id="moveMode" class="mode-select" aria-label="移動方式">
                 <option value="instant" selected>直接跳轉</option>
                 <option value="walk">散步 (6km/h)</option>
                 <option value="bike">腳踏車 (18km/h)</option>
                 <option value="scooter">機車 (60km/h)</option>
                 <option value="car">汽車 (120km/h)</option>
                 <option value="hsr">高鐵 (230km/h)</option>
+                <option value="custom">自訂速度</option>
             </select>
-            <button id="goBtn" class="btn" title="Enter">前往</button>
-            <button id="searchBtn" class="btn" title="地址搜尋"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg> 搜索</button>
+            <label id="customSpeedWrap" class="speed-input" hidden><input id="customSpeed" type="number" min="1" max="300" step="1" value="10" inputmode="decimal" aria-label="自訂速度（km/h）" /><span>km/h</span></label>
+            </div>
+            <button id="goBtn" class="btn" title="經緯度直接前往；地址會先列出搜尋結果（Enter）"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span id="goBtnText">前往</span></button>
             </div>
             <div class="spacer"></div>
             <div class="top-status">
-            <span class="pill">
+            <span id="devicePill" class="pill">
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>
-                <select id="deviceSelect" class="inner-select"><option value="">（未偵測到手機）</option></select>
-                <button id="renameDeviceBtn" class="icon-btn" title="重新命名"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button>
+                <select id="deviceSelect" class="inner-select" aria-label="手機"><option value="">找不到手機</option></select>
+                <span id="deviceVia" class="via" hidden></span>
+                <button id="deviceHelpBtn" type="button" class="icon-btn help" title="為什麼找不到手機？" aria-label="為什麼找不到手機？" hidden>?</button>
+                <button id="renameDeviceBtn" class="icon-btn" title="重新命名這台手機" aria-label="重新命名這台手機"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button>
             </span>
-            <span id="sessionPill" class="pill clickable" title="點擊連線或中斷">
-                <span id="sessionDot" class="dot"></span>
-                <span id="sessionText">會話狀態：檢查中</span>
-            </span>
+            <button id="sessionBtn" type="button" class="btn session"><span class="dot"></span>檢查連線中…</button>
             </div>
         </div>
         <div id="map">
             <div id="easybar" class="easybar"></div>
             <div id="popoverHost"></div>
+            <div id="drawBar" class="draw-bar" hidden>
+                <span id="drawCount"></span>
+                <button id="drawUndo" type="button" class="btn sm ghost" title="復原上一點（Ctrl/⌘+Z）">復原上一點</button>
+                <button id="drawDone" type="button" class="btn sm">完成</button>
+            </div>
             <div id="mapOverlay" class="map-overlay">
                 <span id="originDisplay" class="pill warn">
                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span id="originText">尚未儲存原始位置</span>
+                </span>
+                <span id="progressPill" class="pill translucent" hidden>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg><span id="progressText"></span>
+                    <button id="progressStop" type="button" class="icon-btn" title="停止移動" aria-label="停止移動"><svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"/></svg></button>
                 </span>
                 <span id="localTimeDisplay" class="pill translucent">
                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span id="localTimeText">當地時間：--</span>
@@ -342,9 +430,23 @@
                 </span>
             </div>
             <input id="gpxFileInput" type="file" accept=".gpx,application/gpx+xml,text/xml,application/xml" style="display:none" />
-            <div id="toasts" class="toasts"></div>
+            <div id="toasts" class="toasts" role="region" aria-label="通知"></div>
         </div>
     </div>
+    <p class="sr-only">螢幕報讀通知</p>
+    <div id="liveRegion" class="sr-only" aria-live="polite"></div>
+
+    <dialog id="appDialog" class="app-dialog" aria-labelledby="dlgTitle" closedby="any">
+        <form method="dialog">
+            <h1 id="dlgTitle"></h1>
+            <p id="dlgMsg"></p>
+            <input id="dlgInput" class="coord-input" type="text" maxlength="64" autocomplete="off" aria-labelledby="dlgTitle" />
+            <div class="dlg-actions">
+                <button id="dlgOk" class="btn" value="ok">確定</button>
+                <button id="dlgCancel" class="btn ghost" value="cancel" formnovalidate>取消</button>
+            </div>
+        </form>
+    </dialog>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script>
@@ -352,13 +454,30 @@
         const coordTextInput = document.getElementById('coordTextInput');
         const moveModeEl = document.getElementById('moveMode');
         const goBtn = document.getElementById('goBtn');
-        const searchBtn = document.getElementById('searchBtn');
+        const goBtnText = document.getElementById('goBtnText');
+        const customSpeedWrap = document.getElementById('customSpeedWrap');
+        const customSpeedEl = document.getElementById('customSpeed');
         const candidatesEl = document.getElementById('candidates');
-        const sessionPill = document.getElementById('sessionPill');
-        const sessionDot = document.getElementById('sessionDot');
-        const sessionText = document.getElementById('sessionText');
+        const sessionBtn = document.getElementById('sessionBtn');
+        const drawBar = document.getElementById('drawBar');
+        const drawCount = document.getElementById('drawCount');
+        const drawUndo = document.getElementById('drawUndo');
+        const drawDone = document.getElementById('drawDone');
+        const progressPill = document.getElementById('progressPill');
+        const progressText = document.getElementById('progressText');
+        const progressStop = document.getElementById('progressStop');
+        const liveRegion = document.getElementById('liveRegion');
+        const appDialog = document.getElementById('appDialog');
+        const dlgTitle = document.getElementById('dlgTitle');
+        const dlgMsg = document.getElementById('dlgMsg');
+        const dlgInput = document.getElementById('dlgInput');
+        const dlgOk = document.getElementById('dlgOk');
+        const dlgCancel = document.getElementById('dlgCancel');
         const deviceSelect = document.getElementById('deviceSelect');
         const renameDeviceBtn = document.getElementById('renameDeviceBtn');
+        const devicePill = document.getElementById('devicePill');
+        const deviceHelpBtn = document.getElementById('deviceHelpBtn');
+        const deviceVia = document.getElementById('deviceVia');
         const easybarEl = document.getElementById('easybar');
         const popoverHost = document.getElementById('popoverHost');
         const originDisplay = document.getElementById('originDisplay');
@@ -380,7 +499,7 @@
         // Leaflet 1.9's disableClickPropagation doesn't stop `click` — it walks up from the target
         // looking for a flag, which fails once a button detaches itself mid-click (popover re-render,
         // toast dismiss). So also stop `click` at each overlay root explicitly.
-        [easybarEl, popoverHost, document.getElementById('mapOverlay'), toastsEl, gpxFileInput].forEach((el) => {
+        [easybarEl, popoverHost, drawBar, document.getElementById('mapOverlay'), toastsEl, gpxFileInput].forEach((el) => {
             L.DomEvent.disableClickPropagation(el);
             L.DomEvent.disableScrollPropagation(el);
             L.DomEvent.on(el, 'click', L.DomEvent.stopPropagation);
@@ -396,17 +515,22 @@
         let timezoneLookupTimer = null;
         let lastTimezoneLookup = { lat: null, lng: null };
         let pendingLocation = null;
-        let currentSpeedKmh = 1000;
-        const KEY_TICK_MS = 200;
-        const pressed = new Set();
-        let moveTimer = null;
+        let customSpeedKmh = 10;         // 「自訂速度」的設定值 (km/h)
+        let speedVary = false;           // 變速：速度在設定值的 70%~100% 之間浮動
         let targetMarker = null;
         let targetLine = null;
         let drawRouteMode = false;
         let routePoints = [];
         let routeLine = null;
+        let routeDirty = false;          // 目前路徑有尚未存進路徑庫的內容
         let routePlaybackActive = false;
         let routePlaybackIndex = 0;
+        let playingPoints = null;        // 後端正在播放的點（可能是目前路徑，也可能是「沿道路前往」的導航路線）
+        let navLine = null;              // 導航路線的顯示（不覆蓋使用者自己的路徑）
+        let lastStopAt = 0;
+        let lastErrorSeq = null;
+        let sessionConnected = false;
+        let sessionBusy = false;
         let knownDevices = [];
         let activeUdid = null;
         let openPopover = null; // 'fav' | 'routes' | 'play'
@@ -423,21 +547,83 @@
         let settingsSaveTimer = null;
 
         // ---------- Toast ----------
+        const MAX_TOASTS = 4;
         let toastId = 1;
+
+        function announce(text) {
+            try {
+                if (typeof document.ariaNotify === 'function') { document.ariaNotify(text); return; }
+            } catch (_) { /* fall through to the live region */ }
+            liveRegion.textContent = '';
+            liveRegion.textContent = text;
+        }
+
         function pushToast(text, kind = 'info', ms) {
             const id = toastId++;
-            const ttl = ms != null ? ms : (kind === 'error' ? 7000 : 5000);
+            const ttl = ms != null ? ms : (kind === 'error' ? 7000 : 4000);
+            // 同樣的訊息只留最新一則，並限制同時顯示的數量，避免蓋住地圖
+            Array.from(toastsEl.children).forEach((t) => { if (t.dataset.text === text) t.remove(); });
+            while (toastsEl.children.length >= MAX_TOASTS) toastsEl.firstElementChild.remove();
             const el = document.createElement('div');
             el.className = `toast ${kind === 'ok' ? 'ok' : kind === 'error' ? 'error' : ''}`;
             el.dataset.id = String(id);
+            el.dataset.text = text;
             const badge = kind === 'error' ? '!' : kind === 'ok' ? '✓' : '→';
-            el.innerHTML = `<span class="badge"></span><span class="text"></span><button class="dismiss" aria-label="關閉">×</button>`;
+            el.innerHTML = `<span class="badge" aria-hidden="true"></span><span class="text"></span><button type="button" class="dismiss" aria-label="關閉通知">×</button>`;
             el.querySelector('.badge').textContent = badge;
             el.querySelector('.text').textContent = text;
             el.querySelector('.dismiss').addEventListener('click', () => el.remove());
+            // 滑鼠停在上面或焦點在裡面時不要自動消失
+            let timer = null;
+            const arm = () => { clearTimeout(timer); timer = setTimeout(() => el.remove(), ttl); };
+            const hold = () => clearTimeout(timer);
+            el.addEventListener('pointerenter', hold);
+            el.addEventListener('pointerleave', arm);
+            el.addEventListener('focusin', hold);
+            el.addEventListener('focusout', arm);
             toastsEl.appendChild(el);
-            setTimeout(() => el.remove(), ttl);
+            arm();
+            announce(text);
             return id;
+        }
+
+        // ---------- Dialog（取代瀏覽器原生的輸入／確認視窗） ----------
+        function openDialog({ title, message = '', input = null, okLabel = '確定', danger = false }) {
+            return new Promise((resolve) => {
+                const hasInput = input !== null;
+                dlgTitle.textContent = title;
+                dlgMsg.textContent = message;
+                dlgMsg.hidden = !message;
+                dlgInput.hidden = !hasInput;
+                dlgInput.required = hasInput;
+                dlgInput.value = hasInput ? input : '';
+                dlgOk.textContent = okLabel;
+                dlgOk.classList.toggle('danger', danger);
+                [dlgInput, dlgOk, dlgCancel].forEach((el) => el.removeAttribute('autofocus'));
+                // 破壞性操作預設把焦點放在「取消」
+                (hasInput ? dlgInput : danger ? dlgCancel : dlgOk).setAttribute('autofocus', '');
+                appDialog.returnValue = '';
+                appDialog.addEventListener('close', () => {
+                    const ok = appDialog.returnValue === 'ok';
+                    appDialog.returnValue = '';
+                    resolve(ok ? (hasInput ? dlgInput.value.trim() : true) : null);
+                }, { once: true });
+                appDialog.showModal();
+                if (hasInput) dlgInput.select();
+            });
+        }
+        const askText = (title, value = '', okLabel = '儲存') => openDialog({ title, input: value, okLabel });
+        const askConfirm = (title, message, okLabel = '確定', danger = false) => openDialog({ title, message, okLabel, danger });
+
+        // closedby="any"（點背景關閉）在 Safari 尚未支援：Esc 仍可關閉，這裡補上點背景關閉
+        if (!('closedBy' in HTMLDialogElement.prototype)) {
+            const outside = (e) => {
+                const r = appDialog.getBoundingClientRect();
+                return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+            };
+            let pressedOutside = false;
+            appDialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e); });
+            appDialog.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e)) appDialog.close(); });
         }
 
         // ---------- Utils ----------
@@ -479,27 +665,30 @@
             return { lat: 25.033964, lng: 121.564468 };
         }
 
-        function metersToLatDelta(m) { return m / 111320; }
-        function metersToLngDelta(m, lat) {
-            const cos = Math.cos((lat * Math.PI) / 180);
-            return m / Math.max(1e-6, 111320 * Math.abs(cos));
-        }
-        function getStepMeters() { return (currentSpeedKmh / 3.6) * (KEY_TICK_MS / 1000); }
+        // ---------- Session (connect) button ----------
+        const NOT_CONNECTED_MSG = '尚未連線到手機，請先按「連線手機」';
 
-        // ---------- Session pill ----------
-        const mobileMq = window.matchMedia('(max-width: 768px)');
-
-        function setSessionState(connected, tunnelAlive) {
-            sessionDot.classList.remove('ok', 'off');
-            const compact = mobileMq.matches;
-            if (connected) {
-                sessionDot.classList.add('ok');
-                if (compact) sessionText.textContent = '已連線 · 中斷';
-                else sessionText.textContent = tunnelAlive ? '會話已連線（Tunnel 活躍）· 中斷' : '會話已連線 · 中斷';
+        function renderSessionBtn() {
+            sessionBtn.disabled = sessionBusy;
+            sessionBtn.classList.toggle('connected', sessionConnected && !sessionBusy);
+            if (sessionBusy) {
+                sessionBtn.innerHTML = `<span class="spinner"></span>${sessionConnected ? '中斷中…' : '連線中…'}`;
+                sessionBtn.title = sessionConnected ? '' : '正在建立連線，iOS 17 以上可能需要 20 秒左右';
+            } else if (sessionConnected) {
+                sessionBtn.innerHTML = `<span class="dot ok"></span>已連線<span class="sub">中斷</span>`;
+                sessionBtn.title = '已連線到手機，點擊可中斷連線';
             } else {
-                sessionDot.classList.add('off');
-                sessionText.textContent = compact ? '點擊連線' : '會話已斷線 · 點擊連線';
+                sessionBtn.innerHTML = `<span class="dot off"></span>連線手機`;
+                sessionBtn.title = '連線到左邊選擇的手機';
             }
+        }
+
+        function setSessionState(connected) {
+            if (sessionBusy) return; // 連線中不要被輪詢結果蓋掉
+            if (connected === sessionConnected && sessionBtn.dataset.ready) return;
+            sessionConnected = connected;
+            sessionBtn.dataset.ready = '1';
+            renderSessionBtn();
         }
 
         async function refreshSessionStatus() {
@@ -507,14 +696,19 @@
                 const res = await fetch('/api/session-status');
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'status error');
-                setSessionState(Boolean(data.connected), Boolean(data.tunnel_alive));
+                setSessionState(Boolean(data.connected));
             } catch (err) {
-                setSessionState(false, false);
+                setSessionState(false);
             }
         }
 
         async function toggleSessionConnection() {
-            sessionPill.style.pointerEvents = 'none';
+            if (sessionBusy) return;
+            // 沒有手機可連就直接說明原因，不必等後端回錯誤
+            if (!sessionConnected && devicesLoaded && knownDevices.length === 0) { showNoDeviceHint(); return; }
+            sessionBusy = true;
+            renderSessionBtn();
+            let result = null;
             try {
                 const res = await fetch('/api/session-toggle', {
                     method: 'POST',
@@ -523,17 +717,18 @@
                 });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'toggle error');
-                setSessionState(Boolean(data.connected), Boolean(data.tunnel_alive));
-                pushToast(data.connected ? '已連線到手機，可以開始模擬定位' : '已中斷手機連線', 'ok');
+                result = Boolean(data.connected);
+                pushToast(result ? '已連線到手機，可以開始模擬定位' : '已中斷手機連線', 'ok');
             } catch (err) {
-                pushToast(`切換連線失敗: ${err.message}`, 'error');
-                await refreshSessionStatus();
+                pushToast(`${sessionConnected ? '中斷' : '連線'}失敗: ${String(err.message).split('\\n')[0]}`, 'error', 10000);
             } finally {
-                sessionPill.style.pointerEvents = '';
+                sessionBusy = false;
             }
+            if (result === null) { renderSessionBtn(); await refreshSessionStatus(); }
+            else { sessionBtn.dataset.ready = ''; setSessionState(result); }
         }
 
-        sessionPill.addEventListener('click', toggleSessionConnection);
+        sessionBtn.addEventListener('click', toggleSessionConnection);
 
         // ---------- Timezone clock ----------
         function renderLocalTime() {
@@ -677,21 +872,24 @@
                     ...data,
                 };
                 renderOriginDisplay();
-                if (typeof appSettings.follow_mode === 'boolean') {
-                    followMode = appSettings.follow_mode;
-                    renderEasyBar();
+                if (typeof appSettings.follow_mode === 'boolean') followMode = appSettings.follow_mode;
+                if (typeof appSettings.road_routing === 'boolean') useRoadRouting = appSettings.road_routing;
+                if (typeof appSettings.speed_vary === 'boolean') speedVary = appSettings.speed_vary;
+                if (appSettings.custom_speed_kmh) {
+                    customSpeedKmh = clampCustomSpeed(appSettings.custom_speed_kmh);
+                    customSpeedEl.value = String(customSpeedKmh);
                 }
+                renderEasyBar();
                 if (appSettings.map && appSettings.map.center) {
                     const center = appSettings.map.center;
                     const zoom = Number(appSettings.map.zoom || 12);
                     map.setView([center.lat, center.lng], Math.max(1, Math.min(20, zoom)), { animate: false });
-                    setInputs(center.lat, center.lng);
                 }
                 if (appSettings.move_mode) {
                     const opt = Array.from(moveModeEl.options).find(o => o.value === appSettings.move_mode);
                     if (opt) {
                         moveModeEl.value = appSettings.move_mode;
-                        moveModeEl.dispatchEvent(new Event('change'));
+                        applyMoveMode(appSettings.move_mode);
                     }
                 }
                 if (appSettings.last_position) {
@@ -711,7 +909,6 @@
 
         function setInitialView(lat, lng) {
             const c = clampLatLng(lat, lng);
-            setInputs(c.lat, c.lng);
             map.setView([c.lat, c.lng], 16, { animate: false });
             if (!marker) marker = L.marker([c.lat, c.lng]).addTo(map);
             marker.setLatLng([c.lat, c.lng]);
@@ -732,10 +929,11 @@
             initialMarker.bindPopup(`初始位置<br/>${c.lat.toFixed(6)}, ${c.lng.toFixed(6)}`);
         }
 
-        function initFromBrowserGps() {
+        // quiet：已有上次儲存的位置時，拿不到網頁 GPS 不需要打擾使用者
+        function initFromBrowserGps({ quiet = false } = {}) {
             return new Promise((resolve) => {
                 if (!navigator.geolocation) {
-                    pushToast('瀏覽器不支援 GPS，使用預設初始位置', 'error');
+                    if (!quiet) pushToast('瀏覽器不支援 GPS，使用預設初始位置', 'error');
                     resolve(false); return;
                 }
                 navigator.geolocation.getCurrentPosition(
@@ -750,7 +948,7 @@
                         resolve(true);
                     },
                     (err) => {
-                        pushToast(`無法取得網頁 GPS，使用預設初始位置: ${err && err.message ? err.message : '未知錯誤'}`, 'error');
+                        if (!quiet) pushToast(`無法取得網頁 GPS，使用預設初始位置: ${err && err.message ? err.message : '未知錯誤'}`, 'info');
                         resolve(false);
                     },
                     { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
@@ -769,6 +967,15 @@
             else routeLine.setLatLngs(ll);
         }
 
+        function showNavLine(points) {
+            const ll = points.map((p) => [p.lat, p.lng]);
+            if (!navLine) navLine = L.polyline(ll, { color: '#0f766e', weight: 4, opacity: 0.75 }).addTo(map);
+            else navLine.setLatLngs(ll);
+        }
+        function clearNavLine() {
+            if (navLine) { map.removeLayer(navLine); navLine = null; }
+        }
+
         function clearSmoothVisuals() {
             if (targetMarker) { map.removeLayer(targetMarker); targetMarker = null; }
             if (targetLine) { map.removeLayer(targetLine); targetLine = null; }
@@ -777,7 +984,7 @@
         function updateSmoothVisuals(current, target) {
             if (!targetMarker) {
                 targetMarker = L.marker([target.lat, target.lng]).addTo(map);
-                targetMarker.bindTooltip('目的地旗標', { permanent: true, direction: 'top', offset: [0, -10] });
+                targetMarker.bindTooltip('目的地', { permanent: true, direction: 'top', offset: [0, -10] });
             } else {
                 targetMarker.setLatLng([target.lat, target.lng]);
             }
@@ -832,8 +1039,11 @@
         async function moveByMode(lat, lng) {
             const mode = moveModeEl.value;
             const clamp = clampLatLng(lat, lng);
+            if (!sessionConnected) { pushToast(NOT_CONNECTED_MSG, 'error'); return; }
             if (mode === 'instant') {
                 clearSmoothVisuals();
+                clearNavLine();
+                playingPoints = null;
                 await sendLocation(clamp.lat, clamp.lng);
                 return;
             }
@@ -849,7 +1059,7 @@
                         body: JSON.stringify({
                             from_lat: current.lat, from_lng: current.lng,
                             to_lat: clamp.lat, to_lng: clamp.lng,
-                            mode,
+                            mode: routeProfileMode(mode),
                         }),
                     });
                     const routeData = await routeRes.json();
@@ -865,15 +1075,16 @@
                     const res = await fetch('/api/play-route', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ points: roadPoints, mode }),
+                        body: JSON.stringify({ points: roadPoints, ...speedPayload(mode) }),
                     });
                     const data = await res.json();
                     if (!res.ok) throw new Error(data.error || '播放失敗');
-                    routePoints = roadPoints;
-                    updateRouteVisuals();
+                    // 導航路線另外顯示，不覆蓋使用者自己畫的／載入的路徑
+                    playingPoints = roadPoints;
+                    showNavLine(roadPoints);
                     routePlaybackActive = true;
                     renderEasyBar();
-                    pushToast(`沿道路前往（${roadPoints.length} 點，${moveModeEl.options[moveModeEl.selectedIndex].text}）`, 'ok');
+                    pushToast(`沿道路前往（${modeShortLabel()}）`, 'info');
                 } catch (err) {
                     pushToast(`沿路移動失敗: ${err.message}`, 'error');
                 }
@@ -884,33 +1095,42 @@
                     const res = await fetch('/api/move', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ lat: clamp.lat, lng: clamp.lng, mode }),
+                        body: JSON.stringify({ lat: clamp.lat, lng: clamp.lng, ...speedPayload(mode) }),
                     });
                     const data = await res.json();
                     if (!res.ok) throw new Error(data.error || '移動失敗');
+                    clearNavLine();
+                    playingPoints = null;
+                    routePlaybackActive = true;
+                    renderEasyBar();
                     updateSmoothVisuals(currentLatLng(), { lat: clamp.lat, lng: clamp.lng });
-                    pushToast(`後端移動中 → ${clamp.lat.toFixed(4)}, ${clamp.lng.toFixed(4)}（${moveModeEl.options[moveModeEl.selectedIndex].text}）`, 'info');
+                    pushToast(`直線前往（${modeShortLabel()}）`, 'info');
                 } catch (err) {
                     pushToast(`啟動移動失敗: ${err.message}`, 'error');
                 }
             }
         }
 
-        // ---------- Go / Search ----------
+        // ---------- Go / Search (one box: coordinates go directly, anything else is searched) ----------
         function showCandidates(list) {
             candidatesEl.innerHTML = '';
             if (!list || !list.length) { candidatesEl.style.display = 'none'; return; }
             list.slice(0, 5).forEach((c) => {
                 const item = document.createElement('div');
                 item.className = 'candidate';
+                item.tabIndex = 0;
+                item.setAttribute('role', 'button');
                 item.innerHTML = `<div class="name"></div><div class="coord"></div>`;
                 item.querySelector('.name').textContent = c.display_name;
                 item.querySelector('.coord').textContent = `${c.lat.toFixed(6)}, ${c.lng.toFixed(6)}`;
-                item.addEventListener('click', () => {
+                const choose = () => {
                     candidatesEl.style.display = 'none';
                     setInputs(c.lat, c.lng);
+                    if (!followMode) map.panTo([c.lat, c.lng]);
                     moveByMode(c.lat, c.lng);
-                });
+                };
+                item.addEventListener('click', choose);
+                item.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); choose(); } });
                 candidatesEl.appendChild(item);
             });
             candidatesEl.style.display = '';
@@ -921,44 +1141,47 @@
             if (!e.target.closest('#candidates') && !e.target.closest('.input-wrap')) hideCandidates();
         });
 
-        goBtn.addEventListener('click', () => {
-            const parsed = parseCoordinateText(coordTextInput.value);
-            if (!parsed) { pushToast('座標格式錯誤，請改用搜索', 'error'); return; }
-            hideCandidates();
-            moveByMode(parsed.lat, parsed.lng);
-        });
-
-        coordTextInput.addEventListener('keydown', (e) => {
-            if (e.key !== 'Enter') return;
-            e.preventDefault();
-            // Skip the Enter that confirms an IME candidate (keyCode 229 covers Safari's out-of-order events)
-            if (e.isComposing || e.keyCode === 229) return;
-            goBtn.click();
-        });
-
-        searchBtn.addEventListener('click', async () => {
-            const q = coordTextInput.value.trim();
-            if (!q) { pushToast('請先輸入地址', 'error'); return; }
-            searchBtn.disabled = true;
+        async function searchAddress(q) {
+            goBtn.disabled = true;
+            goBtnText.textContent = '搜尋中…';
             try {
                 const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`);
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || '搜尋失敗');
                 const results = data.results || [];
-                if (!results.length) { pushToast('找不到結果', 'error'); hideCandidates(); return; }
-                if (results.length === 1) {
-                    const c = results[0];
-                    setInputs(c.lat, c.lng);
-                    hideCandidates();
-                    moveByMode(c.lat, c.lng);
-                } else {
-                    showCandidates(results);
-                }
+                if (!results.length) { pushToast(`找不到「${q}」，換個關鍵字或直接貼經緯度`, 'error'); hideCandidates(); return; }
+                // 一律先列出結果讓使用者確認，避免搜尋到錯的地方就直接把手機移過去
+                showCandidates(results);
             } catch (err) {
                 pushToast(`搜尋失敗: ${err.message}`, 'error');
             } finally {
-                searchBtn.disabled = false;
+                goBtn.disabled = false;
+                goBtnText.textContent = '前往';
             }
+        }
+
+        async function submitQuery() {
+            const raw = coordTextInput.value.trim();
+            if (!raw) { pushToast('請輸入地址或經緯度', 'error'); coordTextInput.focus(); return; }
+            hideCandidates();
+            const parsed = parseCoordinateText(raw);
+            if (parsed) {
+                if (!followMode) map.panTo([parsed.lat, parsed.lng]);
+                await moveByMode(parsed.lat, parsed.lng);
+                return;
+            }
+            await searchAddress(raw);
+        }
+
+        goBtn.addEventListener('click', submitQuery);
+
+        coordTextInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') { hideCandidates(); return; }
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            // Skip the Enter that confirms an IME candidate (keyCode 229 covers Safari's out-of-order events)
+            if (e.isComposing || e.keyCode === 229) return;
+            if (!goBtn.disabled) submitQuery();
         });
 
         // ---------- Favorites / Routes ----------
@@ -984,6 +1207,7 @@
             if (idx >= 0) appSettings.saved_routes[idx] = payload;
             else appSettings.saved_routes.push(payload);
             saveSettingsPartial({ saved_routes: appSettings.saved_routes });
+            routeDirty = false;
             pushToast(`已儲存路徑: ${n}（${cleaned.length} 點）`, 'ok');
         }
 
@@ -1018,48 +1242,97 @@
         }
 
         // ---------- Route playback ----------
-        async function stopRoutePlayback(showToast = true) {
+        function endPlaybackUi() {
             routePlaybackActive = false;
+            playingPoints = null;
+            clearNavLine();
+            clearSmoothVisuals();
+            progressPill.hidden = true;
             renderEasyBar();
+        }
+
+        async function stopRoutePlayback(showToast = true) {
+            lastStopAt = Date.now();
+            endPlaybackUi();
             try { await fetch('/api/stop-movement', { method: 'POST' }); } catch (err) { /* */ }
-            if (showToast) pushToast('已停止路徑播放', 'ok');
+            lastStopAt = Date.now();
+            if (showToast) pushToast('已停止移動', 'ok');
         }
 
         async function startRoutePlayback(startFrom = 'start') {
             if (routePoints.length < 2) { pushToast('請先畫至少 2 個路徑點才能播放', 'error'); return; }
-            drawRouteMode = false;
+            if (!sessionConnected) { pushToast(NOT_CONNECTED_MSG, 'error'); return; }
+            setDrawMode(false);
             const mode = moveModeEl.value === 'instant' ? 'walk' : moveModeEl.value;
             try {
                 const res = await fetch('/api/play-route', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ points: routePoints, mode, start_from: startFrom }),
+                    body: JSON.stringify({ points: routePoints, start_from: startFrom, ...speedPayload(mode) }),
                 });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || '啟動播放失敗');
+                clearNavLine();
+                playingPoints = routePoints;
                 routePlaybackActive = true;
                 renderEasyBar();
-                pushToast(`後端沿路徑播放中（${startFrom === 'nearest' ? '從最近點' : '從頭'}，${routePoints.length} 點，模式 ${mode}）— 關掉網頁仍會繼續`, 'info');
+                const speedNote = moveModeEl.value === 'instant' ? '（直接跳轉無法播放，改用散步速度）' : '';
+                pushToast(`開始播放路徑（${startFrom === 'nearest' ? '從最近點' : '從頭'}）${speedNote}，關掉網頁仍會繼續`, 'info');
             } catch (err) {
                 pushToast(`啟動路徑播放失敗: ${err.message}`, 'error');
             }
         }
 
         async function clearRoute() {
+            const wasPlayingThis = routePlaybackActive && playingPoints === routePoints;
             routePoints = [];
-            routePlaybackActive = false;
+            routeDirty = false;
             routePlaybackIndex = 0;
-            pendingLocation = null;
             if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
             renderEasyBar();
-            try { await fetch('/api/stop-movement', { method: 'POST' }); } catch (err) { /* */ }
+            // 只有正在播放的就是這條路徑時才需要停止移動
+            if (wasPlayingThis) await stopRoutePlayback(false);
         }
 
         function addRoutePoint(lat, lng) {
             routePoints.push(clampLatLng(lat, lng));
+            routeDirty = true;
             updateRouteVisuals();
-            pushToast(`路徑點已加入（${routePoints.length} 點）`, 'info', 1800);
+            renderDrawBar();
         }
+
+        function undoRoutePoint() {
+            if (!routePoints.length) return;
+            routePoints.pop();
+            updateRouteVisuals();
+            renderDrawBar();
+        }
+
+        function setDrawMode(on) {
+            if (drawRouteMode === on) return;
+            drawRouteMode = on;
+            if (on) { map.closePopup(); closePopover(); }
+            renderEasyBar();
+        }
+
+        function renderDrawBar() {
+            drawBar.hidden = !drawRouteMode;
+            if (!drawRouteMode) return;
+            drawCount.textContent = `畫路徑中 · ${routePoints.length} 點（點地圖加入）`;
+            drawUndo.disabled = routePoints.length === 0;
+        }
+
+        drawUndo.addEventListener('click', undoRoutePoint);
+        drawDone.addEventListener('click', () => {
+            setDrawMode(false);
+            if (routePoints.length >= 2) pushToast(`路徑共 ${routePoints.length} 點，可按「播放」或到「路徑庫」儲存`, 'info');
+        });
+        window.addEventListener('keydown', (e) => {
+            if (!drawRouteMode || appDialog.open) return;
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !shouldIgnoreKeyEvent(e)) { e.preventDefault(); undoRoutePoint(); }
+            else if (e.key === 'Escape') setDrawMode(false);
+        });
+        progressStop.addEventListener('click', () => stopRoutePlayback());
 
         // ---------- EasyBar ----------
         const ICONS = {
@@ -1075,19 +1348,23 @@
             'trash':      `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>`,
             'trash-sm':   `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>`,
             'download':   `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>`,
+            'activity':   `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>`,
+            'stop':       `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>`,
+            'pencil-sm':  `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>`,
             'upload':     `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>`,
         };
 
         const EASY_ITEMS = [
-            { key: 'save-origin', icon: 'map-pin',   title: '儲存原始位置' },
-            { key: 'go-origin',   icon: 'home',       title: '回到原始位置' },
-            { key: 'follow',      icon: 'crosshair',  title: '跟隨目前位置' },
-            { key: 'routing',     icon: 'route',      title: '沿道路移動（點擊切換道路/直線）' },
-            { key: 'fav',         icon: 'star',       title: '收藏' },
-            { key: 'routes',      icon: 'map',        title: '路徑庫' },
-            { key: 'draw',        icon: 'pencil',     title: '畫路徑' },
-            { key: 'play',        icon: 'play',       title: '播放 / 暫停' },
-            { key: 'clear',       icon: 'trash',      title: '清空路徑' },
+            { key: 'save-origin', icon: 'map-pin',   label: '存原點', title: '把目前位置存成原始位置' },
+            { key: 'go-origin',   icon: 'home',      label: '回原點', title: '回到原始位置，並恢復手機真實定位' },
+            { key: 'follow',      icon: 'crosshair', label: '跟隨',   title: '地圖跟隨目前位置（開／關）', toggle: true },
+            { key: 'routing',     icon: 'route',     label: '道路',   title: '沿道路移動（關閉時走直線）', toggle: true },
+            { key: 'vary',        icon: 'activity',  label: '變速',   title: '變速：速度在設定值的 70%～100% 之間浮動，不會超過設定值', toggle: true },
+            { key: 'fav',         icon: 'star',      label: '收藏',   title: '收藏地點' },
+            { key: 'routes',      icon: 'map',       label: '路徑庫', title: '路徑庫：載入、儲存、匯入／匯出' },
+            { key: 'draw',        icon: 'pencil',    label: '畫路徑', title: '畫路徑：點地圖加入路徑點', toggle: true },
+            { key: 'play',        icon: 'play',      label: '播放',   title: '播放目前路徑' },
+            { key: 'clear',       icon: 'trash',     label: '清空',   title: '清空目前路徑' },
         ];
 
         function renderEasyBar() {
@@ -1095,23 +1372,31 @@
             EASY_ITEMS.forEach((it) => {
                 const b = document.createElement('button');
                 b.type = 'button';
-                b.title = it.title;
                 b.dataset.key = it.key;
-                b.innerHTML = ICONS[(it.key === 'play' && routePlaybackActive) ? 'pause' : it.icon];
+                const stopping = it.key === 'play' && routePlaybackActive;
+                const label = stopping ? '停止' : it.label;
+                const title = stopping ? '停止移動' : it.title;
+                b.title = title;
+                b.setAttribute('aria-label', title);
+                b.innerHTML = `${ICONS[stopping ? 'stop' : it.icon]}<span class="lbl"></span>`;
+                b.querySelector('.lbl').textContent = label;
                 const isActive =
                     (it.key === 'draw' && drawRouteMode) ||
                     (it.key === 'play' && (routePlaybackActive || openPopover === 'play')) ||
                     (it.key === 'fav' && openPopover === 'fav') ||
                     (it.key === 'routes' && openPopover === 'routes') ||
                     (it.key === 'follow' && followMode) ||
-                    (it.key === 'routing' && useRoadRouting);
+                    (it.key === 'routing' && useRoadRouting) ||
+                    (it.key === 'vary' && speedVary);
                 if (isActive) b.classList.add('active');
+                if (it.toggle) b.setAttribute('aria-pressed', String(isActive));
                 b.addEventListener('click', (e) => {
                     e.stopPropagation();
                     onEasy(it.key);
                 });
                 easybarEl.appendChild(b);
             });
+            renderDrawBar();
         }
 
         async function onEasy(key) {
@@ -1125,22 +1410,19 @@
             } else if (key === 'go-origin') {
                 const p = appSettings.origin_position;
                 if (!p || typeof p.lat !== 'number' || typeof p.lng !== 'number') {
-                    pushToast('尚未儲存原始位置', 'error');
+                    pushToast('尚未儲存原始位置，請先按「存原點」', 'error');
                     return;
                 }
+                if (!sessionConnected) { pushToast(NOT_CONNECTED_MSG, 'error'); return; }
                 try {
-                    routePlaybackActive = false;
-                    renderEasyBar();
+                    endPlaybackUi();
                     pendingLocation = null;
-                    clearSmoothVisuals();
-                    pressed.clear(); stopMoveTimerIfIdle();
                     map.panTo([p.lat, p.lng]);
-                    await sendLocation(p.lat, p.lng);
+                    await sendLocation(p.lat, p.lng, { silent: true });
                     const res = await fetch('/api/clear-location', { method: 'POST' });
                     const data = await res.json();
                     if (!res.ok) throw new Error(data.error || '清除失敗');
-                    if (marker) { map.removeLayer(marker); marker = null; }
-                    pushToast('已回到原始位置，並解除 fake location', 'ok');
+                    pushToast('已回到原始位置，手機恢復真實定位', 'ok');
                     await refreshSessionStatus();
                 } catch (err) {
                     pushToast(`回到原始位置失敗: ${err.message}`, 'error');
@@ -1153,29 +1435,37 @@
                 if (followMode) {
                     const p = currentLatLng();
                     map.panTo([p.lat, p.lng]);
-                    pushToast('已開啟跟隨目前位置', 'info');
-                } else {
-                    pushToast('已關閉跟隨目前位置', 'info');
                 }
+                pushToast(followMode ? '地圖會跟隨目前位置' : '地圖不再跟隨目前位置', 'info', 2500);
             } else if (key === 'routing') {
                 useRoadRouting = !useRoadRouting;
                 renderEasyBar();
-                pushToast(useRoadRouting ? '已切換為沿道路移動' : '已切換為直線移動', 'info');
+                saveSettingsPartial({ road_routing: useRoadRouting });
+                pushToast(useRoadRouting ? '移動時會沿道路走' : '移動時走直線', 'info', 2500);
+            } else if (key === 'vary') {
+                speedVary = !speedVary;
+                renderEasyBar();
+                saveSettingsPartial({ speed_vary: speedVary });
+                pushToast(speedVary ? '變速已開啟：速度會在設定值的 70%～100% 之間浮動，下次移動起生效' : '變速已關閉：固定用設定的速度移動', 'info', 3500);
             } else if (key === 'fav') {
                 togglePopover('fav');
             } else if (key === 'routes') {
                 togglePopover('routes');
             } else if (key === 'draw') {
-                drawRouteMode = !drawRouteMode;
-                renderEasyBar();
-                pushToast(drawRouteMode ? '路徑繪製模式：點地圖可新增路徑點' : '已離開路徑繪製模式', 'info');
+                setDrawMode(!drawRouteMode);
             } else if (key === 'play') {
-                if (routePlaybackActive) { await stopRoutePlayback(); clearSmoothVisuals(); }
-                else if (routePoints.length < 2) pushToast('請先畫至少 2 個路徑點才能播放', 'error');
+                if (routePlaybackActive) await stopRoutePlayback();
+                else if (routePoints.length < 2) pushToast('還沒有路徑：先按「畫路徑」或到「路徑庫」載入', 'error');
                 else togglePopover('play');
             } else if (key === 'clear') {
+                if (!routePoints.length) { pushToast('目前沒有路徑可清空', 'info', 2500); return; }
+                // 只有還沒存進路徑庫的內容才需要確認，已儲存的隨時可以再載入
+                if (routeDirty && routePoints.length >= 2) {
+                    const ok = await askConfirm('清空目前路徑？', `這條路徑有 ${routePoints.length} 個點，還沒存進路徑庫，清空後無法復原。`, '清空', true);
+                    if (!ok) return;
+                }
                 await clearRoute();
-                pushToast('路徑已清空', 'info');
+                pushToast('路徑已清空', 'info', 2500);
             }
         }
 
@@ -1195,7 +1485,7 @@
 
         document.addEventListener('pointerdown', (e) => {
             if (!openPopover) return;
-            if (e.target.closest('.popover') || e.target.closest('.easybar')) return;
+            if (e.target.closest('.popover') || e.target.closest('.easybar') || e.target.closest('dialog')) return;
             closePopover();
         });
 
@@ -1243,60 +1533,93 @@
             return root;
         }
 
+        function popHead(icon, title) {
+            return `<div class="pop-head"><span style="display:inline-flex;align-items:center;gap:5px">${ICONS[icon].replace('width="16" height="16"','width="14" height="14"')} ${title}</span><button type="button" class="pop-close" aria-label="關閉">×</button></div>`;
+        }
+
+        function makeRow({ name, meta, primaryLabel, onPrimary, onRename, onDelete }) {
+            const row = document.createElement('div');
+            row.className = 'row';
+            row.innerHTML = `
+                <div class="row-text"><div class="row-name"></div><div class="row-meta"></div></div>
+                <button type="button" class="btn sm row-go"></button>
+                <button type="button" class="icon-btn row-rename" title="重新命名" aria-label="重新命名">${ICONS['pencil-sm']}</button>
+                <button type="button" class="icon-btn del row-del" title="刪除" aria-label="刪除">${ICONS['trash-sm']}</button>
+            `;
+            const nameEl = row.querySelector('.row-name');
+            nameEl.textContent = name;
+            nameEl.title = name;
+            row.querySelector('.row-meta').textContent = meta;
+            row.querySelector('.row-go').textContent = primaryLabel;
+            row.querySelector('.row-go').addEventListener('click', onPrimary);
+            row.querySelector('.row-rename').addEventListener('click', onRename);
+            row.querySelector('.row-del').addEventListener('click', onDelete);
+            return row;
+        }
+
+        // 回傳新名稱；取消、空白或與其他項目重複時回傳 null
+        async function askNewName(title, current, list, index) {
+            const name = await askText(title, current);
+            if (name === null || name === current) return null;
+            if (!name) { pushToast('名稱不可為空', 'error'); return null; }
+            if (list.some((x, i) => i !== index && x.name === name)) { pushToast(`已經有「${name}」了，請換一個名稱`, 'error'); return null; }
+            return name;
+        }
+
         function buildFavPopover() {
             const root = document.createElement('div');
             root.className = 'popover';
             const items = appSettings.favorites || [];
             root.innerHTML = `
-                <div class="pop-head"><span style="display:inline-flex;align-items:center;gap:5px">${ICONS['star'].replace('width="16" height="16"','width="14" height="14"')} 收藏地點</span><button class="pop-close" aria-label="關閉">×</button></div>
-                <select class="fav-select"><option value="">${items.length ? '選擇收藏…' : '尚無收藏'}</option></select>
-                <div class="grid2">
-                    <button class="btn sm fav-go" disabled>前往</button>
-                    <button class="btn sm secondary fav-save">收藏目前點</button>
-                    <button class="btn sm danger fav-del" disabled style="display:inline-flex;align-items:center;gap:4px">${ICONS['trash-sm']} 刪除</button>
-                    <div class="count">${items.length} 筆</div>
-                </div>
+                ${popHead('star', `收藏地點（${items.length}）`)}
+                <div class="list"></div>
+                <button type="button" class="btn sm secondary fav-save" style="width:100%;justify-content:center">收藏目前位置</button>
             `;
-            const sel = root.querySelector('.fav-select');
+            const list = root.querySelector('.list');
+            if (!items.length) list.innerHTML = '<div class="empty">還沒有收藏。點地圖上任一處可以收藏該位置，或用下方按鈕收藏目前位置。</div>';
             items.forEach((f, i) => {
-                const opt = document.createElement('option');
-                opt.value = String(i);
-                opt.textContent = `★ ${f.name} (${f.lat.toFixed(4)}, ${f.lng.toFixed(4)})`;
-                sel.appendChild(opt);
+                list.appendChild(makeRow({
+                    name: f.name,
+                    meta: `${f.lat.toFixed(5)}, ${f.lng.toFixed(5)}`,
+                    primaryLabel: '前往',
+                    onPrimary: async () => {
+                        closePopover();
+                        map.panTo([f.lat, f.lng]);
+                        await moveByMode(f.lat, f.lng);
+                    },
+                    onRename: async () => {
+                        const name = await askNewName('重新命名收藏', f.name, appSettings.favorites, i);
+                        if (name) {
+                            appSettings.favorites[i] = { ...f, name };
+                            saveSettingsPartial({ favorites: appSettings.favorites });
+                        }
+                        renderPopover();
+                    },
+                    onDelete: async () => {
+                        const ok = await askConfirm('刪除收藏？', `「${f.name}」刪除後無法復原。`, '刪除', true);
+                        if (ok) {
+                            appSettings.favorites.splice(i, 1);
+                            saveSettingsPartial({ favorites: appSettings.favorites });
+                            pushToast(`已刪除收藏: ${f.name}`, 'ok');
+                        }
+                        renderPopover();
+                    },
+                }));
             });
-            const goBtnEl = root.querySelector('.fav-go');
-            const delBtn = root.querySelector('.fav-del');
-            sel.addEventListener('change', () => {
-                const has = sel.value !== '';
-                goBtnEl.disabled = !has; delBtn.disabled = !has;
-            });
-            goBtnEl.addEventListener('click', async () => {
-                const i = Number(sel.value);
-                const f = appSettings.favorites[i];
-                if (!f) return;
-                closePopover();
-                map.panTo([f.lat, f.lng]);
-                await moveByMode(f.lat, f.lng);
-            });
-            root.querySelector('.fav-save').addEventListener('click', () => {
+            root.querySelector('.fav-save').addEventListener('click', async () => {
                 const p = currentLatLng();
-                const suggested = `收藏-${new Date().toLocaleString('zh-TW', { hour12: false })}`;
-                const name = window.prompt('請輸入收藏名稱', suggested);
-                if (name === null) return;
-                upsertFavorite(name, p.lat, p.lng);
-                renderPopover();
-            });
-            delBtn.addEventListener('click', () => {
-                const i = Number(sel.value);
-                const f = appSettings.favorites[i];
-                if (!f) return;
-                appSettings.favorites.splice(i, 1);
-                saveSettingsPartial({ favorites: appSettings.favorites });
-                pushToast(`已刪除收藏地點: ${f.name}`, 'ok');
+                await saveFavoriteAt(p.lat, p.lng);
                 renderPopover();
             });
             root.querySelector('.pop-close').addEventListener('click', closePopover);
             return root;
+        }
+
+        async function saveFavoriteAt(lat, lng) {
+            const suggested = `收藏-${new Date().toLocaleString('zh-TW', { hour12: false })}`;
+            const name = await askText('收藏這個位置', suggested);
+            if (name === null) return;
+            upsertFavorite(name, lat, lng);
         }
 
         function buildRoutesPopover() {
@@ -1304,65 +1627,66 @@
             root.className = 'popover';
             const items = appSettings.saved_routes || [];
             root.innerHTML = `
-                <div class="pop-head"><span style="display:inline-flex;align-items:center;gap:5px">${ICONS['map'].replace('width="16" height="16"','width="14" height="14"')} 路徑庫</span><button class="pop-close" aria-label="關閉">×</button></div>
-                <select class="route-select"><option value="">${items.length ? '選擇路徑…' : '尚無路徑'}</option></select>
-                <div class="grid2" style="margin-bottom:8px;">
-                    <button class="btn sm route-load" disabled>載入</button>
-                    <button class="btn sm secondary route-save">儲存目前路徑</button>
-                    <button class="btn sm danger route-del" disabled style="display:inline-flex;align-items:center;gap:4px">${ICONS['trash-sm']} 刪除</button>
-                    <div class="count">${items.length} 筆</div>
+                ${popHead('map', `路徑庫（${items.length}）`)}
+                <div class="list"></div>
+                <div class="grid2" style="grid-template-columns:1fr">
+                    <button type="button" class="btn sm secondary route-save" style="justify-content:center">儲存目前路徑${routePoints.length >= 2 ? `（${routePoints.length} 點）` : ''}</button>
                 </div>
                 <div class="divider grid2">
-                    <button class="btn sm ghost route-import" style="display:inline-flex;align-items:center;gap:4px">${ICONS['download']} 匯入 GPX</button>
-                    <button class="btn sm ghost route-export" style="display:inline-flex;align-items:center;gap:4px">${ICONS['upload']} 匯出 GPX</button>
+                    <button type="button" class="btn sm ghost route-import" style="justify-content:center">${ICONS['download']} 匯入 GPX</button>
+                    <button type="button" class="btn sm ghost route-export" style="justify-content:center">${ICONS['upload']} 匯出 GPX</button>
                 </div>
-                <div class="divider">
-                    <div class="coords-hint">貼上座標（每行一組「緯度, 經度」），依序生成路徑</div>
-                    <textarea class="coords-input" placeholder="25.033964, 121.564468&#10;25.047924, 121.517081"></textarea>
+                <details class="divider coords-section">
+                    <summary>從座標生成路徑</summary>
+                    <div class="coords-hint">每行一組「緯度, 經度」，依序連成路徑</div>
+                    <textarea class="coords-input" aria-label="座標清單" placeholder="25.033964, 121.564468&#10;25.047924, 121.517081"></textarea>
                     <label class="check"><input type="checkbox" class="coords-nearest" ${coordsSortByNearest ? 'checked' : ''}> 依鄰近距離排序（從目前位置出發）</label>
-                    <button class="btn sm coords-build" style="width:100%">從座標生成路徑</button>
-                </div>
+                    <button type="button" class="btn sm coords-build" style="width:100%;justify-content:center">生成路徑</button>
+                </details>
             `;
-            const sel = root.querySelector('.route-select');
+            const list = root.querySelector('.list');
+            if (!items.length) list.innerHTML = '<div class="empty">還沒有儲存的路徑。可以先「畫路徑」、匯入 GPX，或從座標生成。</div>';
             items.forEach((r, i) => {
-                const opt = document.createElement('option');
-                opt.value = String(i);
-                opt.textContent = `${r.name}（${r.points.length} 點）`;
-                sel.appendChild(opt);
+                list.appendChild(makeRow({
+                    name: r.name,
+                    meta: `${r.points.length} 點`,
+                    primaryLabel: '載入',
+                    onPrimary: async () => {
+                        if (routeDirty && routePoints.length >= 2) {
+                            const ok = await askConfirm('取代目前路徑？', `目前的路徑（${routePoints.length} 點）還沒存進路徑庫，載入後會被取代。`, '載入', true);
+                            if (!ok) { renderPopover(); return; }
+                        }
+                        routePoints = r.points.map((p) => clampLatLng(p.lat, p.lng));
+                        routeDirty = false;
+                        updateRouteVisuals();
+                        map.fitBounds(routePoints.map((p) => [p.lat, p.lng]), { padding: [30, 30] });
+                        pushToast(`已載入路徑: ${r.name}（${routePoints.length} 點），可按「播放」`, 'ok');
+                        closePopover();
+                    },
+                    onRename: async () => {
+                        const name = await askNewName('重新命名路徑', r.name, appSettings.saved_routes, i);
+                        if (name) {
+                            appSettings.saved_routes[i] = { ...r, name };
+                            saveSettingsPartial({ saved_routes: appSettings.saved_routes });
+                        }
+                        renderPopover();
+                    },
+                    onDelete: async () => {
+                        const ok = await askConfirm('刪除路徑？', `「${r.name}」（${r.points.length} 點）刪除後無法復原。`, '刪除', true);
+                        if (ok) {
+                            appSettings.saved_routes.splice(i, 1);
+                            saveSettingsPartial({ saved_routes: appSettings.saved_routes });
+                            pushToast(`已刪除路徑: ${r.name}`, 'ok');
+                        }
+                        renderPopover();
+                    },
+                }));
             });
-            const loadBtn = root.querySelector('.route-load');
-            const delBtn = root.querySelector('.route-del');
-            sel.addEventListener('change', () => {
-                const has = sel.value !== '';
-                loadBtn.disabled = !has; delBtn.disabled = !has;
-            });
-            loadBtn.addEventListener('click', () => {
-                const i = Number(sel.value);
-                const r = appSettings.saved_routes[i];
-                if (!r) return;
-                routePoints = r.points.map((p) => clampLatLng(p.lat, p.lng));
-                updateRouteVisuals();
-                const first = routePoints[0];
-                const last = routePoints[routePoints.length - 1];
-                map.fitBounds([[first.lat, first.lng], [last.lat, last.lng]], { padding: [30, 30] });
-                pushToast(`已載入路徑: ${r.name}（${routePoints.length} 點）`, 'ok');
-                closePopover();
-            });
-            root.querySelector('.route-save').addEventListener('click', () => {
-                if (routePoints.length < 2) { pushToast('請先畫路徑或匯入 GPX', 'error'); return; }
+            root.querySelector('.route-save').addEventListener('click', async () => {
+                if (routePoints.length < 2) { pushToast('目前沒有路徑可儲存：先畫路徑或匯入 GPX', 'error'); return; }
                 const suggested = `路徑-${new Date().toLocaleString('zh-TW', { hour12: false })}`;
-                const name = window.prompt('請輸入路徑名稱', suggested);
-                if (name === null) return;
-                upsertRoutePreset(name, routePoints);
-                renderPopover();
-            });
-            delBtn.addEventListener('click', () => {
-                const i = Number(sel.value);
-                const r = appSettings.saved_routes[i];
-                if (!r) return;
-                appSettings.saved_routes.splice(i, 1);
-                saveSettingsPartial({ saved_routes: appSettings.saved_routes });
-                pushToast(`已刪除路徑: ${r.name}`, 'ok');
+                const name = await askText('儲存目前路徑', suggested);
+                if (name !== null) upsertRoutePreset(name, routePoints);
                 renderPopover();
             });
             root.querySelector('.route-import').addEventListener('click', () => gpxFileInput.click());
@@ -1389,7 +1713,7 @@
                     closePopover();
                 } finally {
                     coordsBtn.disabled = false;
-                    coordsBtn.textContent = '從座標生成路徑';
+                    coordsBtn.textContent = '生成路徑';
                 }
             });
             root.querySelector('.pop-close').addEventListener('click', closePopover);
@@ -1464,7 +1788,7 @@
                     const res = await fetch('/api/route', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ points: waypoints, mode }),
+                        body: JSON.stringify({ points: waypoints, mode: routeProfileMode(mode) }),
                     });
                     const data = await res.json();
                     if (!res.ok) throw new Error(data.error || '路由查詢失敗');
@@ -1474,6 +1798,7 @@
                 }
             }
             routePoints = points.map((p) => clampLatLng(p.lat, p.lng));
+            routeDirty = true;
             updateRouteVisuals();
             map.fitBounds(routePoints.map((p) => [p.lat, p.lng]), { padding: [30, 30] });
             pushToast(`已從 ${waypoints.length} 組座標生成${viaRoad ? '沿道路' : '直線'}路徑（${routePoints.length} 點），可按播放開始`, 'ok');
@@ -1485,14 +1810,14 @@
             try {
                 const text = await file.text();
                 routePoints = parseGpxText(text);
+                routeDirty = true;
                 updateRouteVisuals();
-                const first = routePoints[0];
-                const last = routePoints[routePoints.length - 1];
-                map.fitBounds([[first.lat, first.lng], [last.lat, last.lng]], { padding: [30, 30] });
-                pushToast(`GPX 匯入成功（${routePoints.length} 點）`, 'ok');
+                map.fitBounds(routePoints.map((p) => [p.lat, p.lng]), { padding: [30, 30] });
                 const base = file.name.replace(/\.gpx$/i, '').trim() || '匯入路徑';
-                const shouldSave = window.confirm('是否將此匯入路徑存到「已存路徑」清單？');
+                const shouldSave = await askConfirm('GPX 匯入成功', `共 ${routePoints.length} 點。要把「${base}」存進路徑庫嗎？`, '存進路徑庫');
                 if (shouldSave) upsertRoutePreset(base, routePoints);
+                else pushToast(`已載入 GPX（${routePoints.length} 點），尚未存進路徑庫`, 'info');
+                if (openPopover === 'routes') renderPopover();
             } catch (err) {
                 pushToast(`GPX 匯入失敗: ${err.message}`, 'error');
             } finally {
@@ -1501,6 +1826,34 @@
         });
 
         // ---------- Map clicks ----------
+        // 點地圖不會直接移動手機：先跳出小視窗確認，避免拖地圖時手滑。
+        function showMapClickPopup(lat, lng) {
+            const c = clampLatLng(lat, lng);
+            const box = document.createElement('div');
+            box.className = 'click-pop';
+            box.innerHTML = `
+                <div class="cp-coord coord-mono"></div>
+                <div class="cp-actions">
+                    <button type="button" class="btn sm cp-go"></button>
+                    <button type="button" class="btn sm ghost cp-fav">收藏</button>
+                </div>
+            `;
+            box.querySelector('.cp-coord').textContent = `${c.lat.toFixed(6)}, ${c.lng.toFixed(6)}`;
+            box.querySelector('.cp-go').textContent = moveModeEl.value === 'instant' ? '跳到這裡' : `前往（${modeShortLabel()}）`;
+            // 按鈕會在點擊當下把 popup 移除，Leaflet 內建的阻擋會失效，所以這裡自己擋掉冒泡
+            L.DomEvent.on(box, 'click', L.DomEvent.stopPropagation);
+            box.querySelector('.cp-go').addEventListener('click', () => {
+                map.closePopup();
+                setInputs(c.lat, c.lng);
+                moveByMode(c.lat, c.lng);
+            });
+            box.querySelector('.cp-fav').addEventListener('click', async () => {
+                map.closePopup();
+                await saveFavoriteAt(c.lat, c.lng);
+            });
+            L.popup({ autoPan: false, minWidth: 150 }).setLatLng([c.lat, c.lng]).setContent(box).openOn(map);
+        }
+
         map.on('click', (e) => {
             // Safety net: only real clicks on the map surface count, never clicks that bubbled up
             // from an overlay we put inside #map. Tiles have pointer-events:none, so a click on bare
@@ -1511,88 +1864,71 @@
             if (path.length && !onSurface) return;
             const { lat, lng } = e.latlng;
             if (drawRouteMode) { addRoutePoint(lat, lng); return; }
-            moveByMode(lat, lng);
+            showMapClickPopup(lat, lng);
         });
 
-        // ---------- WASD ----------
         function shouldIgnoreKeyEvent(evt) {
             const tag = (evt.target && evt.target.tagName) ? evt.target.tagName.toLowerCase() : '';
             return tag === 'input' || tag === 'textarea' || tag === 'select';
         }
 
-        async function tickMove() {
-            const now = currentLatLng();
-            const step = getStepMeters();
-            const latStep = metersToLatDelta(step);
-            const lngStep = metersToLngDelta(step, now.lat);
-            const y = (pressed.has('w') ? 1 : 0) - (pressed.has('s') ? 1 : 0);
-            const x = (pressed.has('d') ? 1 : 0) - (pressed.has('a') ? 1 : 0);
-            const mag = Math.hypot(x, y);
-            if (mag === 0) { stopMoveTimerIfIdle(); return; }
-            const nx = x / mag, ny = y / mag;
-            const nextLat = now.lat + ny * latStep;
-            const nextLng = now.lng + nx * lngStep;
-            const c = clampLatLng(nextLat, nextLng);
-            applyLocalPosition(c.lat, c.lng);
-            await sendLocation(c.lat, c.lng, { silent: true });
+        // ---------- Mode / speed ----------
+        function clampCustomSpeed(v) {
+            const n = Number(v);
+            if (!Number.isFinite(n)) return customSpeedKmh;
+            return Math.max(1, Math.min(300, Math.round(n * 10) / 10));
         }
 
-        function startMoveTimer() {
-            if (moveTimer) return;
-            moveTimer = setInterval(tickMove, KEY_TICK_MS);
+        function applyMoveMode(v) {
+            if (v === 'instant') clearSmoothVisuals();
+            customSpeedWrap.hidden = v !== 'custom';
         }
-        function stopMoveTimerIfIdle() {
-            if (pressed.size === 0 && moveTimer) { clearInterval(moveTimer); moveTimer = null; }
+        // 「腳踏車 (18km/h)」→「腳踏車」；自訂速度則顯示數值
+        function modeShortLabel() {
+            if (moveModeEl.value === 'custom') return `${customSpeedKmh} km/h`;
+            return moveModeEl.options[moveModeEl.selectedIndex].text.split(' (')[0];
+        }
+        // 送給後端的移動參數：模式、自訂速度、是否變速
+        function speedPayload(mode) {
+            const payload = { mode, vary: speedVary };
+            if (mode === 'custom') payload.speed_kmh = customSpeedKmh;
+            return payload;
+        }
+        // 查道路路線時，自訂速度依快慢對應到步行／單車／開車的路網
+        function routeProfileMode(mode) {
+            if (mode !== 'custom') return mode;
+            return customSpeedKmh <= 8 ? 'walk' : customSpeedKmh <= 30 ? 'bike' : 'car';
         }
 
-        window.addEventListener('keydown', (e) => {
-            if (shouldIgnoreKeyEvent(e)) return;
-            const k = e.key.toLowerCase();
-            if (!['w', 'a', 's', 'd'].includes(k)) return;
-            e.preventDefault();
-            if (!pressed.has(k)) {
-                fetch('/api/stop-movement', { method: 'POST' }).catch(() => {});
-                if (routePlaybackActive) { routePlaybackActive = false; renderEasyBar(); }
-            }
-            pressed.add(k); startMoveTimer();
-        });
-        window.addEventListener('keyup', (e) => {
-            const k = e.key.toLowerCase();
-            if (!['w', 'a', 's', 'd'].includes(k)) return;
-            pressed.delete(k); stopMoveTimerIfIdle();
-        });
-        window.addEventListener('blur', () => { pressed.clear(); stopMoveTimerIfIdle(); });
-
-        // ---------- Mode change ----------
+        // 下拉選單本身就顯示目前模式，不需要再跳提示
         moveModeEl.addEventListener('change', () => {
-            const v = moveModeEl.value;
-            if (v === 'instant') {
-                clearSmoothVisuals();
-                currentSpeedKmh = 1000;
-                pushToast('模式: 直接跳轉', 'info');
-            } else {
-                switch (v) {
-                    case 'walk': currentSpeedKmh = 6; break;
-                    case 'bike': currentSpeedKmh = 18; break;
-                    case 'scooter': currentSpeedKmh = 60; break;
-                    case 'car': currentSpeedKmh = 120; break;
-                    case 'hsr': currentSpeedKmh = 230; break;
-                    default: currentSpeedKmh = 18;
-                }
-                const label = moveModeEl.options[moveModeEl.selectedIndex].text;
-                pushToast(`模式: ${label}`, 'info');
-            }
-            saveSettingsPartial({ move_mode: v });
+            applyMoveMode(moveModeEl.value);
+            saveSettingsPartial({ move_mode: moveModeEl.value });
+            if (moveModeEl.value === 'custom') customSpeedEl.select();
         });
+        customSpeedEl.addEventListener('change', () => {
+            customSpeedKmh = clampCustomSpeed(customSpeedEl.value);
+            customSpeedEl.value = String(customSpeedKmh);
+            saveSettingsPartial({ custom_speed_kmh: customSpeedKmh });
+        });
+        customSpeedEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') customSpeedEl.blur(); });
 
         // ---------- Devices ----------
+        const NO_DEVICE_HINT = '找不到手機。請先解鎖手機；若是用 Wi-Fi 連線，用傳輸線接上電腦幾秒再拔掉，通常就能重新找到。';
+        const CONNECTION_LABEL = { usb: 'USB', wifi: 'Wi-Fi' };
+        let devicesLoaded = false;
+
         function displayNameFor(dev) {
             if (dev.name) return dev.name;
             const tail = (dev.udid || '').slice(-6);
             return `iPhone (${tail})`;
         }
 
+        function showNoDeviceHint() { pushToast(NO_DEVICE_HINT, 'error', 12000); }
+        deviceHelpBtn.addEventListener('click', showNoDeviceHint);
+
         async function refreshDevices() {
+            const hadDevices = knownDevices.length > 0;
             try {
                 const res = await fetch('/api/devices');
                 const data = await res.json();
@@ -1601,12 +1937,27 @@
             } catch (err) {
                 knownDevices = [];
             }
+            const none = knownDevices.length === 0;
+            devicePill.classList.toggle('warn', none);
+            deviceHelpBtn.hidden = !none;
+            renameDeviceBtn.hidden = none;
+            // 原本找得到、現在不見了：主動提醒一次（Wi-Fi 連線時手機休眠常會這樣）
+            if (none && hadDevices && devicesLoaded) showNoDeviceHint();
+            devicesLoaded = true;
+
+            // 清單沒變就不要重建，否則使用者正打開的下拉選單會被關掉
+            const signature = JSON.stringify(knownDevices.map((d) => [d.udid, d.name, d.connection, d.is_active]));
+            if (deviceSelect.dataset.signature === signature) return;
+            deviceSelect.dataset.signature = signature;
+
             const prev = deviceSelect.value;
             deviceSelect.innerHTML = '';
-            if (!knownDevices.length) {
+            if (none) {
                 const o = document.createElement('option');
-                o.value = ''; o.textContent = '（未偵測到手機）';
+                o.value = ''; o.textContent = '找不到手機';
                 deviceSelect.appendChild(o);
+                devicePill.title = NO_DEVICE_HINT;
+                deviceVia.hidden = true;
                 activeUdid = null; return;
             }
             const active = knownDevices.find((d) => d.is_active) || knownDevices[0];
@@ -1618,9 +1969,23 @@
             });
             if (prev && knownDevices.some((d) => d.udid === prev)) deviceSelect.value = prev;
             else if (activeUdid) deviceSelect.value = activeUdid;
+            renderDeviceVia();
+        }
+
+        // 選單旁的小標籤：這台手機目前是透過 USB 還是 Wi-Fi 被找到
+        function renderDeviceVia() {
+            const shown = knownDevices.find((d) => d.udid === deviceSelect.value);
+            const label = shown ? CONNECTION_LABEL[shown.connection] : null;
+            deviceVia.hidden = !label;
+            deviceVia.textContent = label || '';
+            deviceVia.classList.toggle('wifi', Boolean(shown) && shown.connection === 'wifi');
+            devicePill.title = shown && shown.connection === 'wifi'
+                ? '目前透過 Wi-Fi 找到這台手機。手機休眠後可能會找不到，用傳輸線接一下再拔掉即可。'
+                : '';
         }
 
         deviceSelect.addEventListener('change', async () => {
+            renderDeviceVia();
             const udid = deviceSelect.value;
             if (!udid || udid === activeUdid) return;
             try {
@@ -1633,7 +1998,7 @@
                 if (!res.ok) throw new Error(data.error || '切換失敗');
                 activeUdid = udid;
                 const name = displayNameFor(knownDevices.find((d) => d.udid === udid) || { udid });
-                pushToast(`已切換到裝置 ${name}，請按「連線手機」`, 'info');
+                pushToast(`已切換到 ${name}，請按「連線手機」`, 'info');
                 await refreshSessionStatus();
             } catch (err) {
                 pushToast(`切換裝置失敗: ${err.message}`, 'error');
@@ -1645,7 +2010,7 @@
             if (!udid) { pushToast('請先接上手機', 'error'); return; }
             const current = knownDevices.find((d) => d.udid === udid);
             const suggested = current && current.name ? current.name : '';
-            const name = window.prompt('請輸入這台手機的名字', suggested);
+            const name = await askText('幫這台手機取個名字', suggested);
             if (name === null) return;
             try {
                 const res = await fetch('/api/devices/name', {
@@ -1663,24 +2028,82 @@
         });
 
         // ---------- Movement status poll ----------
+        function fmtDistance(m) { return m >= 1000 ? `${(m / 1000).toFixed(m >= 10000 ? 0 : 1)} km` : `${Math.round(m)} m`; }
+        function fmtDuration(sec) {
+            if (sec < 60) return `${Math.max(1, Math.round(sec))} 秒`;
+            const min = Math.round(sec / 60);
+            if (min < 60) return `${min} 分`;
+            return `${Math.floor(min / 60)} 小時 ${min % 60} 分`;
+        }
+
+        function renderProgress(data) {
+            const playing = data.mode === 'playing_route';
+            const active = playing || data.mode === 'moving';
+            progressPill.hidden = !active;
+            if (!active) return;
+            let text = playing ? `播放中 ${Math.min(data.route_index + 1, data.route_length)}/${data.route_length} 點` : '移動中';
+            const cur = data.current, tgt = data.target;
+            // 播放路徑時要有完整的點才算得出剩餘距離；只有目前這一段的話就不顯示，避免誤導
+            const haveRoute = !playing || (playingPoints && playingPoints.length === data.route_length);
+            if (cur && tgt && haveRoute) {
+                let remain = distMeters(cur, tgt);
+                if (playing) {
+                    for (let i = data.route_index; i < playingPoints.length - 1; i++) remain += distMeters(playingPoints[i], playingPoints[i + 1]);
+                }
+                text += ` · 剩 ${fmtDistance(remain)}`;
+                const kmh = data.avg_speed_kmh || data.speed_kmh; // 變速時用平均速度估算
+                if (kmh > 0) text += ` · 約 ${fmtDuration(remain / (kmh / 3.6))}`;
+            }
+            progressText.textContent = text;
+        }
+
+        // 重新整理或從別的裝置開啟時，把後端正在播放的路線抓回來顯示
+        async function syncPlayingRoute() {
+            try {
+                const res = await fetch('/api/movement-status?include_route=1');
+                const data = await res.json();
+                if (!res.ok || data.mode !== 'playing_route' || !Array.isArray(data.route_points) || data.route_points.length < 2) return;
+                if (playingPoints) return;
+                const pts = data.route_points;
+                const same = routePoints.length === pts.length
+                    && routePoints[0].lat === pts[0].lat && routePoints[0].lng === pts[0].lng;
+                if (same) { playingPoints = routePoints; return; }
+                playingPoints = pts;
+                showNavLine(pts);
+            } catch (err) { /* silent */ }
+        }
+
         async function pollMovementStatus() {
             try {
                 const res = await fetch('/api/movement-status');
                 const data = await res.json();
                 if (!res.ok) return;
                 if (data.current) applyLocalPosition(data.current.lat, data.current.lng);
-                if (data.mode === 'idle' && routePlaybackActive) {
-                    routePlaybackActive = false;
+
+                // 錯誤只在發生當下提示一次（後端用流水號區分），不會每次輪詢都跳
+                let newError = false;
+                if (lastErrorSeq === null) lastErrorSeq = data.error_seq;
+                else if (data.error_seq !== lastErrorSeq) {
+                    lastErrorSeq = data.error_seq;
+                    newError = Boolean(data.last_error);
+                }
+
+                const busyMoving = data.mode === 'moving' || data.mode === 'playing_route';
+                if (busyMoving && !routePlaybackActive && Date.now() - lastStopAt > 1500) {
+                    routePlaybackActive = true;
                     renderEasyBar();
-                    clearSmoothVisuals();
-                    pushToast('路徑播放已完成', 'ok');
+                    if (data.mode === 'playing_route' && !playingPoints) syncPlayingRoute();
+                } else if (data.mode === 'idle' && routePlaybackActive) {
+                    endPlaybackUi();
+                    if (newError) pushToast(`移動中斷: ${data.last_error}`, 'error');
+                    else pushToast('已抵達，移動完成', 'ok');
+                    newError = false;
                 }
-                if (data.target && (data.mode === 'moving' || data.mode === 'playing_route')) {
-                    updateSmoothVisuals(data.current || currentLatLng(), data.target);
-                } else if (data.mode === 'idle') {
-                    clearSmoothVisuals();
-                }
-                if (data.last_error) pushToast(`後端移動錯誤: ${data.last_error}`, 'error');
+                if (newError) pushToast(`移動發生錯誤: ${data.last_error}`, 'error');
+
+                if (data.target && busyMoving) updateSmoothVisuals(data.current || currentLatLng(), data.target);
+                else if (data.mode === 'idle') clearSmoothVisuals();
+                renderProgress(data);
             } catch (err) { /* silent */ }
         }
 
@@ -1698,9 +2121,8 @@
             scheduleTimezoneRefresh(25.033964, 121.564468, { force: true, setAsBase: true });
             renderOriginDisplay();
             renderLocalTime();
-            pushToast('模式: 直接跳轉', 'info');
-            await loadSettings();
-            await initFromBrowserGps();
+            const persisted = await loadSettings();
+            await initFromBrowserGps({ quiet: persisted });
         }
         bootstrap();
 

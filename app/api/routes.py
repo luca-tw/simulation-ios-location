@@ -24,6 +24,8 @@ def api_set_location():
         movement.set_instant(lat, lng)
         merge_settings({"last_position": {"lat": lat, "lng": lng}})
         return jsonify({"ok": True, "lat": lat, "lng": lng})
+    except location.NotConnectedError as e:
+        return jsonify({"error": str(e), "code": "not_connected"}), 409
     except Exception as e:
         location.logger.error(f"Web 設定位置失敗: {e}")
         return jsonify({"error": str(e)}), 500
@@ -43,9 +45,13 @@ def api_move():
 
     mode = str(data.get("mode") or "instant")
     try:
-        status = movement.start_move(lat, lng, mode)
+        status = movement.start_move(lat, lng, mode, data.get("speed_kmh"), data.get("vary") is True)
         merge_settings({"last_position": {"lat": lat, "lng": lng}})
         return jsonify({"ok": True, **status})
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    except location.NotConnectedError as e:
+        return jsonify({"error": str(e), "code": "not_connected"}), 409
     except Exception as e:
         location.logger.error(f"啟動移動失敗: {e}")
         return jsonify({"error": str(e)}), 500
@@ -61,10 +67,12 @@ def api_play_route():
         return jsonify({"error": "points 必須為陣列"}), 400
 
     try:
-        status = movement.start_route(points, mode, start_from)
+        status = movement.start_route(points, mode, start_from, data.get("speed_kmh"), data.get("vary") is True)
         return jsonify({"ok": True, **status})
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
+    except location.NotConnectedError as e:
+        return jsonify({"error": str(e), "code": "not_connected"}), 409
     except Exception as e:
         location.logger.error(f"啟動路徑播放失敗: {e}")
         return jsonify({"error": str(e)}), 500
@@ -82,7 +90,8 @@ def api_stop_movement():
 
 @api_bp.get("/movement-status")
 def api_movement_status():
-    return jsonify(movement.status())
+    include_route = request.args.get("include_route") in ("1", "true")
+    return jsonify(movement.status(include_route))
 
 
 @api_bp.post("/clear-location")
