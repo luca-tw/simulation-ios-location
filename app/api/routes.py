@@ -88,6 +88,19 @@ def api_stop_movement():
         return jsonify({"error": str(e)}), 500
 
 
+@api_bp.post("/movement-speed")
+def api_movement_speed():
+    data = request.get_json(silent=True) or {}
+    try:
+        status = movement.set_speed(data.get("speed_kmh"), data.get("mode"))
+        return jsonify({"ok": True, **status})
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    except Exception as e:
+        location.logger.error(f"調整速度失敗: {e}")
+        return jsonify({"error": str(e)}), 500
+
+
 @api_bp.get("/movement-status")
 def api_movement_status():
     include_route = request.args.get("include_route") in ("1", "true")
@@ -98,6 +111,7 @@ def api_movement_status():
 def api_clear_location():
     try:
         movement.stop()
+        movement.release()
         location.clear_location()
         return jsonify({"ok": True})
     except Exception as e:
@@ -114,6 +128,9 @@ def api_session_status():
 def api_session_toggle():
     try:
         status = location.toggle_session_connection()
+        if not status.get("connected"):
+            movement.stop()
+            movement.release()
         return jsonify({"ok": True, **status})
     except Exception as e:
         location.logger.error(f"切換會話連線失敗: {e}")
@@ -174,6 +191,8 @@ def api_rename_device():
 @api_bp.post("/session-disconnect")
 def api_session_disconnect():
     try:
+        movement.stop()
+        movement.release()
         status = location.disconnect_session()
         return jsonify({"ok": True, **status})
     except Exception as e:

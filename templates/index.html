@@ -99,6 +99,38 @@
             font-size: 13px; font-family: var(--font-sans); font-variant-numeric: tabular-nums; color: var(--ink);
         }
         .speed-input:focus-within { box-shadow: var(--focus-ring); border-color: var(--brand-600); }
+
+        /* 移動中即時調速：段落式滑桿，刻度就是速度選單的預設模式 */
+        .progress-speed { display: inline-flex; align-items: center; gap: 6px; padding-left: 8px; margin-left: 2px; border-left: 1px solid var(--line); }
+        .speed-value { min-width: 52px; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); font-size: 12px; }
+        .step-slider { --thumb: 16px; position: relative; display: flex; flex-direction: column; justify-content: center; gap: 1px; width: 230px; min-height: 30px; box-sizing: border-box; padding: 0 2px; }
+        .step-labels { position: relative; height: 14px; margin: 0 calc(var(--thumb) / 2); }
+        .step-label {
+            position: absolute; top: 0; transform: translateX(-50%);
+            border: 0; background: none; padding: 0; margin: 0; cursor: pointer;
+            font: 500 11px/14px var(--font-sans); color: var(--muted); white-space: nowrap;
+        }
+        .step-label:first-child { transform: translateX(calc(var(--thumb) / -2)); }
+        .step-label:last-child { transform: translateX(calc(-100% + var(--thumb) / 2)); }
+        .step-label:hover { color: var(--ink-2); }
+        .step-label.active { color: var(--brand-600); font-weight: 700; }
+        input.step-range {
+            -webkit-appearance: none; appearance: none; width: 100%; height: 16px; margin: 0; padding: 0;
+            background: transparent; cursor: pointer;
+        }
+        input.step-range::-webkit-slider-runnable-track { height: 4px; border-radius: 999px; background: var(--line-input); }
+        input.step-range::-moz-range-track { height: 4px; border-radius: 999px; background: var(--line-input); }
+        input.step-range::-webkit-slider-thumb {
+            -webkit-appearance: none; appearance: none; width: var(--thumb); height: var(--thumb); margin-top: -6px;
+            border-radius: 999px; background: var(--brand-600); border: 2px solid #fff; box-shadow: 0 1px 3px rgba(15,23,42,.35);
+        }
+        input.step-range::-moz-range-thumb {
+            width: var(--thumb); height: var(--thumb); box-sizing: border-box;
+            border-radius: 999px; background: var(--brand-600); border: 2px solid #fff; box-shadow: 0 1px 3px rgba(15,23,42,.35);
+        }
+        input.step-range:focus-visible { outline: none; }
+        input.step-range:focus-visible::-webkit-slider-thumb { box-shadow: var(--focus-ring); }
+        input.step-range:focus-visible::-moz-range-thumb { box-shadow: var(--focus-ring); }
         input.coord-input:focus, select.mode-select:focus { box-shadow: var(--focus-ring); border-color: var(--brand-600); }
 
         /* Candidates dropdown */
@@ -331,6 +363,10 @@
             .mode-wrap select.mode-select { flex: 1; min-width: 0; }
             .speed-input { min-height: 40px; box-sizing: border-box; }
             .speed-input input { font-size: 16px; width: 52px; }
+            .step-slider { --thumb: 22px; width: 180px; }
+            .step-label { font-size: 12px; }
+            input.step-range { height: 24px; }
+            input.step-range::-webkit-slider-thumb { margin-top: -9px; }
             .btn { min-height: 40px; padding: 8px 14px; font-size: 14px; justify-content: center; }
             .btn.sm { min-height: 36px; font-size: 13px; }
             .candidates { width: 100%; max-height: 50vh; overflow-y: auto; }
@@ -420,6 +456,10 @@
                 </span>
                 <span id="progressPill" class="pill translucent" hidden>
                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg><span id="progressText"></span>
+                    <span class="progress-speed" title="拖曳即時調整速度">
+                        <span id="progressSpeedSlider" class="step-slider" role="group" aria-label="即時調整速度"></span>
+                        <output id="progressSpeedValue" class="speed-value"></output>
+                    </span>
                     <button id="progressStop" type="button" class="icon-btn" title="停止移動" aria-label="停止移動"><svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"/></svg></button>
                 </span>
                 <span id="localTimeDisplay" class="pill translucent">
@@ -457,6 +497,8 @@
         const goBtnText = document.getElementById('goBtnText');
         const customSpeedWrap = document.getElementById('customSpeedWrap');
         const customSpeedEl = document.getElementById('customSpeed');
+        const progressSpeedSliderEl = document.getElementById('progressSpeedSlider');
+        const progressSpeedValueEl = document.getElementById('progressSpeedValue');
         const candidatesEl = document.getElementById('candidates');
         const sessionBtn = document.getElementById('sessionBtn');
         const drawBar = document.getElementById('drawBar');
@@ -1913,6 +1955,108 @@
         });
         customSpeedEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') customSpeedEl.blur(); });
 
+        // 段落式滑桿：stops = [{ value, label }]，只能停在這些刻度上，點刻度文字也能直接選
+        function createStepSlider(container, stops, { onInput, onChange, ariaLabel }) {
+            const labels = document.createElement('div');
+            labels.className = 'step-labels';
+            const range = document.createElement('input');
+            range.type = 'range';
+            range.className = 'step-range';
+            range.min = '0';
+            range.max = String(stops.length - 1);
+            range.step = '1';
+            range.value = '0';
+            range.setAttribute('aria-label', ariaLabel);
+            const btns = stops.map((stop, i) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'step-label';
+                b.tabIndex = -1;
+                b.textContent = stop.label;
+                b.style.left = `${(i / (stops.length - 1)) * 100}%`;
+                b.addEventListener('click', () => {
+                    if (Number(range.value) === i) return;
+                    api.set(stop.value);
+                    onInput && onInput(stop);
+                    onChange && onChange(stop);
+                });
+                labels.appendChild(b);
+                return b;
+            });
+            container.append(labels, range);
+            const current = () => stops[Number(range.value)];
+            function mark() {
+                const i = Number(range.value);
+                btns.forEach((b, j) => b.classList.toggle('active', i === j));
+                range.setAttribute('aria-valuetext', stops[i].label);
+            }
+            range.addEventListener('input', () => { mark(); onInput && onInput(current()); });
+            range.addEventListener('change', () => { onChange && onChange(current()); });
+            const api = {
+                range,
+                get value() { return current().value; },
+                set(value) {
+                    const i = stops.findIndex(s => s.value === value);
+                    if (i >= 0) { range.value = String(i); mark(); }
+                },
+            };
+            mark();
+            return api;
+        }
+
+        // 移動／播放中即時調速：刻度是預設的速度模式，拖曳時節流送出，放開時一定送最後的值
+        const PRESET_SPEEDS = { walk: 6, bike: 18, scooter: 60, car: 120, hsr: 230 };
+        const presetStops = Array.from(moveModeEl.options)
+            .filter(o => o.value in PRESET_SPEEDS)
+            .map(o => ({ value: o.value, label: o.text.split(' (')[0], kmh: PRESET_SPEEDS[o.value] }));
+        let progressSpeedDragging = false;
+        let progressSpeedHoldUntil = 0;   // 剛調完速度的短暫期間，不讓輪詢把滑桿拉回舊值
+        let speedSendTimer = null;
+        let speedLastSentAt = 0;
+        let lastSentPreset = null;
+        function renderProgressSpeedValue(kmh) {
+            progressSpeedValueEl.textContent = `${Math.round(kmh * 10) / 10} km/h`;
+        }
+        async function sendLiveSpeed() {
+            speedSendTimer = null;
+            const stop = presetStops.find(p => p.value === progressSpeedSlider.value);
+            if (!stop || stop.value === lastSentPreset) return;
+            lastSentPreset = stop.value;
+            speedLastSentAt = Date.now();
+            progressSpeedHoldUntil = Date.now() + 1500;
+            try {
+                const res = await fetch('/api/movement-speed', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ mode: stop.value }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) pushToast(`調整速度失敗: ${data.error || res.status}`, 'error');
+            } catch (err) {
+                pushToast(`調整速度失敗: ${err.message}`, 'error');
+            }
+        }
+        function scheduleLiveSpeed(immediate) {
+            if (speedSendTimer) { clearTimeout(speedSendTimer); speedSendTimer = null; }
+            const wait = immediate ? 0 : Math.max(0, 200 - (Date.now() - speedLastSentAt));
+            speedSendTimer = setTimeout(sendLiveSpeed, wait);
+        }
+        const progressSpeedSlider = createStepSlider(progressSpeedSliderEl, presetStops, {
+            ariaLabel: '即時調整速度',
+            onInput: (stop) => { renderProgressSpeedValue(stop.kmh); progressSpeedHoldUntil = Date.now() + 1500; scheduleLiveSpeed(false); },
+            onChange: () => { progressSpeedDragging = false; scheduleLiveSpeed(true); },
+        });
+        progressSpeedSlider.range.addEventListener('pointerdown', () => { progressSpeedDragging = true; });
+        window.addEventListener('pointerup', () => { progressSpeedDragging = false; });
+        // 自訂速度等非預設值：滑桿停在最接近的刻度，數值照實顯示
+        function nearestPreset(kmh) {
+            let best = presetStops[0];
+            for (const p of presetStops) {
+                if (Math.abs(Math.log(p.kmh / kmh)) < Math.abs(Math.log(best.kmh / kmh))) best = p;
+            }
+            return best;
+        }
+
         // ---------- Devices ----------
         const NO_DEVICE_HINT = '找不到手機。請先解鎖手機；若是用 Wi-Fi 連線，用傳輸線接上電腦幾秒再拔掉，通常就能重新找到。';
         const CONNECTION_LABEL = { usb: 'USB', wifi: 'Wi-Fi' };
@@ -2041,6 +2185,12 @@
             const active = playing || data.mode === 'moving';
             progressPill.hidden = !active;
             if (!active) return;
+            if (!progressSpeedDragging && Date.now() > progressSpeedHoldUntil && data.speed_kmh > 0) {
+                const preset = data.move_type in PRESET_SPEEDS ? data.move_type : nearestPreset(data.speed_kmh).value;
+                progressSpeedSlider.set(preset);
+                lastSentPreset = data.move_type in PRESET_SPEEDS ? data.move_type : null;
+                renderProgressSpeedValue(data.speed_kmh);
+            }
             let text = playing ? `播放中 ${Math.min(data.route_index + 1, data.route_length)}/${data.route_length} 點` : '移動中';
             const cur = data.current, tgt = data.target;
             // 播放路徑時要有完整的點才算得出剩餘距離；只有目前這一段的話就不顯示，避免誤導

@@ -17,6 +17,8 @@ SPEED_KMH = {
 }
 
 TICK_SECONDS = 0.2
+# 靜止時定期把目前位置重送給手機，避免連線閒置太久後手機回到真實位置
+KEEPALIVE_SECONDS = 3.0
 _EARTH_R_M = 6_371_000.0
 
 
@@ -124,6 +126,9 @@ class _MovementState:
         self.last_error: str = None
         self.error_seq: int = 0
         self.task: asyncio.Task = None
+        # 目前手機上是否維持著模擬位置（keepalive 只在 True 時重送）
+        self.holding: bool = False
+        self.keepalive_task: asyncio.Task = None
         self._lock: asyncio.Lock = None
 
     def lock(self) -> asyncio.Lock:
@@ -163,6 +168,40 @@ _state = _MovementState()
 
 async def _apply_to_device(lat: float, lng: float) -> None:
     await location._session.apply_when_connected("set", lat, lng)
+    _state.holding = True
+    _ensure_keepalive()
+
+
+def _ensure_keepalive() -> None:
+    task = _state.keepalive_task
+    if task is None or task.done():
+        _state.keepalive_task = asyncio.create_task(_keepalive_loop())
+
+
+async def _keepalive_loop() -> None:
+    """靜止時每隔幾秒把目前位置再送一次。
+
+    模擬位置一段時間沒有更新、連線閒置時，手機可能會跳回真實位置；
+    定期重送可以讓連線保持活動，位置也會被重新套用。
+    """
+    while True:
+        await asyncio.sleep(KEEPALIVE_SECONDS)
+        if not _state.holding or _state.current_lat is None:
+            continue
+        # 移動或播放中本來就持續在送位置，不需要重送
+        if _state.task is not None and not _state.task.done():
+            continue
+        if not location._session.connected:
+            # 斷線後手機已回到真實位置，重新連線時不要自動把舊的模擬位置送回去
+            _state.holding = False
+            continue
+        try:
+            async with _state.lock():
+                await location._session.apply_when_connected("set", _state.current_lat, _state.current_lng)
+        except Exception as e:
+            logger.error(f"保持定位失敗: {e}")
+            _state.holding = False
+            _state.set_error(f"保持定位失敗，手機可能已回到真實位置：{e}")
 
 
 async def _cancel_current_task() -> None:
@@ -178,7 +217,6 @@ async def _cancel_current_task() -> None:
 
 
 async def _run_move_to(target_lat: float, target_lng: float) -> None:
-    speed = _state.speed_kmh / 3.6
     variator = _SpeedVariator(_state.vary)
     last = time.monotonic()
     try:
@@ -191,7 +229,7 @@ async def _run_move_to(target_lat: float, target_lng: float) -> None:
             if _state.current_lat is None:
                 _state.current_lat, _state.current_lng = target_lat, target_lng
 
-            step = speed * variator.next(dt) * dt
+            step = _state.speed_kmh / 3.6 * variator.next(dt) * dt
             new_lat, new_lng, arrived = _step_toward(
                 _state.current_lat, _state.current_lng, target_lat, target_lng, step
             )
@@ -215,7 +253,6 @@ async def _run_move_to(target_lat: float, target_lng: float) -> None:
 
 
 async def _run_play_route(points: list, entry_point: dict = None) -> None:
-    speed = _state.speed_kmh / 3.6
     variator = _SpeedVariator(_state.vary)
     last = time.monotonic()
 
@@ -249,7 +286,7 @@ async def _run_play_route(points: list, entry_point: dict = None) -> None:
                 dt = now - last
                 last = now
 
-                step = speed * variator.next(dt) * dt
+                step = _state.speed_kmh / 3.6 * variator.next(dt) * dt
                 new_lat, new_lng, arrived = _step_toward(
                     _state.current_lat, _state.current_lng, target_lat, target_lng, step
                 )
@@ -373,6 +410,29 @@ def start_route(points: list, move_type: str, start_from: str = "start", speed_k
     location.require_connected()
     location._run_async(_start_route_coro(cleaned, move_type, start_from, speed, bool(vary)))
     return _state.snapshot()
+
+
+async def _set_speed_coro(move_type: str, speed_kmh: float) -> None:
+    _state.speed_kmh = speed_kmh
+    _state.move_type = move_type
+
+
+def set_speed(speed_kmh=None, mode: str = None) -> dict:
+    """移動／播放中即時調整速度（移動迴圈每個 tick 都會重新讀取 _state.speed_kmh）。
+
+    mode 給預設模式（walk/bike/...）就用該模式速度，否則用 speed_kmh 當自訂速度。
+    """
+    move_type = mode if mode in SPEED_KMH else "custom"
+    speed = resolve_speed_kmh(move_type, speed_kmh)
+    if _state.mode not in ("moving", "playing_route"):
+        raise ValueError("目前沒有在移動或播放路徑")
+    location._run_async(_set_speed_coro(move_type, speed))
+    return _state.snapshot()
+
+
+def release() -> None:
+    """清除模擬位置後呼叫，停止 keepalive 重送。"""
+    _state.holding = False
 
 
 def stop() -> dict:
